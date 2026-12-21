@@ -1,0 +1,32 @@
+packages/dynamic_flame/lib/src/patch/patch_manager.dart
+  h_7886559d21515a 15-28,35,57-66
+packages/dynamic_flame/lib/src/patch/patch_source.dart
+  h_7886559d21515a 17-22,109
+packages/dynamic_flame/lib/src/patch/patch_zip.dart
+  h_7886559d21515a 35-38,97,112-163
+packages/dynamic_flame/lib/src/script/module_loader.dart
+  h_7886559d21515a 47-50,62-65,67-70
+packages/dynamic_flame/lib/src/script/script_bootstrap_js.dart
+  h_7886559d21515a 1,3-16,22
+packages/dynamic_flame_generator/lib/src/patch_builder.dart
+  h_7886559d21515a 279-294
+packages/dynamic_flame_generator/lib/src/translator.dart
+  h_7886559d21515a 11,321,359,370-376
+packages/dynamic_flame_generator/pubspec.yaml
+  h_7886559d21515a 16-17
+packages/dynamic_flame_script/lib/dynamic_flame_script.dart
+  h_7886559d21515a 14
+packages/dynamic_flame_script/lib/src/runtime_js.dart
+  h_7886559d21515a 1-349
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "0c72d6ab0872c4ca69608b36a161dc9ee17e3d64",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
