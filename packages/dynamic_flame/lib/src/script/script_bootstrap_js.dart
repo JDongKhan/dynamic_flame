@@ -170,6 +170,27 @@ const String scriptBootstrapJs = r'''
   var gameHost = {
     get world() {
       return df.flame.getter("Flame.world");
+    },
+    get camera() {
+      return df.flame.getter("Flame.camera");
+    },
+    get size() {
+      return df.flame.getter("Flame.size");
+    },
+    get children() {
+      return df.flame.decode(_app_host_.invoke("Game.children", []));
+    },
+    add: function (component) {
+      _app_host_.invoke("Game.add", [component]);
+    },
+    addAll: function (components) {
+      _app_host_.invoke("Game.addAll", [components]);
+    },
+    remove: function (component) {
+      _app_host_.invoke("Game.remove", [component]);
+    },
+    removeAll: function (components) {
+      _app_host_.invoke("Game.removeAll", [components]);
     }
   };
 

@@ -46,6 +46,15 @@ abstract class FlameNativeHost {
   /// 当前游戏真实 `World` 的宿主句柄。
   int get flameWorldHandle;
 
+  /// 当前游戏根对象（`FlameGame`）的宿主句柄：承载 `add/addAll/remove/removeAll/children`。
+  int get flameGameHandle;
+
+  /// 当前游戏相机 `CameraComponent` 的宿主句柄。
+  int get flameCameraHandle;
+
+  /// 当前游戏逻辑视口尺寸 `Vector2` 的宿主句柄。
+  int get flameSizeHandle;
+
   /// 创建代理对象（按 [type] 调宿主注册的工厂），返回句柄。
   int flameCreate(String type, Object? args);
 

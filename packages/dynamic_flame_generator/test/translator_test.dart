@@ -859,6 +859,76 @@ class NotScene {
     );
   });
 
+  test('GameScene 继承 FlameGame 能力：camera / size / add / children', () async {
+    _write(src, 'camera_scene.dart', r"""
+import 'package:dynamic_flame_annotations/dynamic_flame_annotations.dart';
+import 'package:dynamic_flame_script/dynamic_flame_script.dart';
+import 'package:dynamic_flame_script/flame.dart';
+
+@PatchEntry()
+class CameraScene extends GameScene {
+  PositionComponent? target;
+  double zoom = 1;
+
+  @override
+  void onLoad() {
+    final p = PositionComponent(x: 0, y: 0, width: 10, height: 10);
+    add(p);
+    target = p;
+    camera.follow(p, maxSpeed: 200);
+    camera.viewfinder.zoom = 1.5;
+    camera.viewfinder.position = Vector2(size.x / 2, size.y / 2);
+    final center = size.clone();
+    center.setValues(1, 2);
+  }
+
+  @override
+  void update(double dt) {
+    final p = target;
+    if (p != null) {
+      p.x = size.x / 2;
+    }
+    zoom = camera.viewfinder.zoom;
+    final count = children.length;
+    if (count > 0) {
+      remove(p!);
+    }
+  }
+}
+""");
+    await PatchBuilder.build(srcDir: src.path, outDir: out.path);
+    final js = File(p.join(out.path, 'camera_scene.js')).readAsStringSync();
+    expect(js, contains("import { GameScene } from './runtime.js';"));
+    expect(js, contains("from './flame.js'"));
+    expect(js, contains('this.add(p)'));
+    expect(js, contains('this.camera.follow(p'));
+    expect(js, contains('(this.camera.viewfinder).zoom = 1.5'));
+    expect(js, contains('(this.camera.viewfinder).position = new Vector2((this.size.x / 2), (this.size.y / 2))'));
+    expect(js, contains('this.size.clone()'));
+    expect(js, contains('this.size.x / 2'));
+    expect(js, contains('this.children.length'));
+    expect(js, contains('this.remove((p))'));
+    expect(js, isNot(contains('__df.flame.getter')), reason: 'GameScene 成员统一走 this.xxx');
+
+    final flame = File(p.join(out.path, kFlameModule)).readAsStringSync();
+    expect(flame, contains('export class Vector2 extends __df.FlameProxy'));
+    expect(flame, contains('export class CameraComponent extends Component'));
+    expect(flame, contains('export class Viewfinder extends __df.FlameProxy'));
+    expect(flame, contains('__df.flame.register("Vector2", Vector2);'));
+    expect(flame, contains('__df.flame.register("CameraComponent", CameraComponent);'));
+    expect(flame, contains('__df.flame.register("Viewfinder", Viewfinder);'));
+
+    final runtime = File(p.join(out.path, kRuntimeModule)).readAsStringSync();
+    expect(runtime, contains('get camera()'));
+    expect(runtime, contains('get size()'));
+    expect(runtime, contains('get children()'));
+    expect(runtime, contains('add(component)'));
+    expect(runtime, contains('addAll(components)'));
+    expect(runtime, contains('remove(component)'));
+    expect(runtime, contains('removeAll(components)'));
+    expect(runtime, isNot(contains('flame.js')));
+  });
+
   test('empty script directory fails', () async {
     await expectLater(
       PatchBuilder.build(srcDir: src.path, outDir: out.path),
@@ -921,7 +991,7 @@ class WorldScene extends GameScene {
     expect(runtime, contains('export class GameScene'));
     expect(runtime, contains('get world() {'));
     expect(runtime, contains('bindHost(host)'));
-    expect(runtime, contains('return this.__host.world;'));
+    expect(runtime, contains('return this._requireHost().world;'));
     // JS 版 GameScene 是手写封装，不翻译 Dart 实现（StateError / Dart 注入字段等）
     expect(runtime, isNot(contains('GameSceneHost')));
     expect(runtime, isNot(contains('StateError')));
@@ -936,7 +1006,7 @@ class WorldScene extends GameScene {
     expect(flame, isNot(contains('Input')));
     expect(flame, isNot(contains('runtime.js')));
     expect(runtime, isNot(contains('flame.js')));
-    expect(flame, contains('export class World extends __df.FlameProxy'));
+    expect(flame, contains('export class World extends Component'));
     expect(flame, contains('__df.flame.register("World", World);'));
     expect(flame, contains('export class Component extends __df.FlameProxy'));
     expect(flame, contains('export class PositionComponent extends Component'));

@@ -1,5 +1,6 @@
 import 'package:dynamic_flame_script/dynamic_flame_script.dart';
-import 'package:dynamic_flame_script/flame.dart' show worldFromHandle;
+import 'package:dynamic_flame_script/flame.dart'
+    show cameraFromHandle, vector2FromHandle, worldFromHandle;
 
 import '../game/dynamic_flame_game.dart';
 
@@ -27,7 +28,11 @@ class NativeSceneRunner {
       throw StateError('原生场景已启动，不能重复 start');
     }
     _started = true;
-    scene.bindWorld(worldFromHandle(game.flameRegistry.worldHandle));
+    scene.bindGame(
+      world: worldFromHandle(game.flameRegistry.worldHandle),
+      camera: cameraFromHandle(game.flameRegistry.cameraHandle),
+      size: vector2FromHandle(game.flameRegistry.sizeHandle),
+    );
     scene.restored = restored;
     await scene.onLoad();
     scene.onMount();

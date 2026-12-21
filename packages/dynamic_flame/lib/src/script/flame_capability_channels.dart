@@ -112,4 +112,34 @@ void registerFlameProxyChannels(
       'h': host.flameWorldHandle,
     };
   });
+  // 相机与游戏逻辑视口尺寸（GameScene.camera / GameScene.size）。
+  bridge.registerHostMethod('Flame.camera', () {
+    return <String, Object?>{
+      r'$ref': 'CameraComponent',
+      'h': host.flameCameraHandle,
+    };
+  });
+  bridge.registerHostMethod('Flame.size', () {
+    return <String, Object?>{
+      r'$ref': 'Vector2',
+      'h': host.flameSizeHandle,
+    };
+  });
+
+  // GameScene 继承自 FlameGame 的根组件能力：add/addAll/remove/removeAll/children。
+  bridge.registerHostMethod('Game.add', (Object? component) {
+    host.flameCall(host.flameGameHandle, 'add', [component]);
+  });
+  bridge.registerHostMethod('Game.addAll', (Object? components) {
+    host.flameCall(host.flameGameHandle, 'addAll', [components]);
+  });
+  bridge.registerHostMethod('Game.remove', (Object? component) {
+    host.flameCall(host.flameGameHandle, 'remove', [component]);
+  });
+  bridge.registerHostMethod('Game.removeAll', (Object? components) {
+    host.flameCall(host.flameGameHandle, 'removeAll', [components]);
+  });
+  bridge.registerHostMethod('Game.children', () {
+    return host.flameGet(host.flameGameHandle, 'children');
+  });
 }

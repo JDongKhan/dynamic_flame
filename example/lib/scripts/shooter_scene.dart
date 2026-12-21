@@ -40,8 +40,8 @@ class ShooterScene extends GameScene {
 
   void startFresh() {
     final spec = GameConfig.player;
-    playerX = View.width / 2;
-    playerY = View.height - 110;
+    playerX = size.x / 2;
+    playerY = size.y - 110;
     // 玩家使用 flame_svg 的 SvgComponent（宿主预加载并注册同名工厂）：
     // 资源名与尺寸都在热更配置里，原生 Dart 与 JS 翻译脚本写法完全一致。
     final visual = SvgComponent(
@@ -69,7 +69,7 @@ class ShooterScene extends GameScene {
 
   void spawnEnemy() {
     final spec = GameConfig.nextEnemySpec(nextRand());
-    final x = 30 + nextRand() * (View.width - 60);
+    final x = 30 + nextRand() * (size.x - 60);
     final speed =
         spec.speedBase + elapsed * spec.speedGrowth + nextRand() * spec.speedJitter;
     final phase = nextRand() * math.pi * 2;
@@ -151,12 +151,12 @@ class ShooterScene extends GameScene {
     playerX = clamp(
       playerX + Input.axisX * pSpec.speed * dt,
       24,
-      View.width - 24,
+      size.x - 24,
     );
     playerY = clamp(
       playerY + Input.axisY * pSpec.speed * dt,
       40,
-      View.height - 30,
+      size.y - 30,
     );
     p.moveTo(playerX, playerY);
 
@@ -199,7 +199,7 @@ class ShooterScene extends GameScene {
                   1.4 *
                   dt,
           20,
-          View.width - 20,
+          size.x - 20,
         );
       } else {
         e.x = clamp(
@@ -208,10 +208,10 @@ class ShooterScene extends GameScene {
                   eSpec.swayAmp *
                   dt,
           20,
-          View.width - 20,
+          size.x - 20,
         );
       }
-      if (e.y > View.height + 30) {
+      if (e.y > size.y + 30) {
         removeEnemyAt(i);
       } else {
         e.visual.moveTo(e.x, e.y);

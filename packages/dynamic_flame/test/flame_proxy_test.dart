@@ -34,11 +34,35 @@ export class GameScene {
   bindHost(host) {
     this.__host = host;
   }
-  get world() {
+  _requireHost() {
     if (!this.__host) {
-      throw new Error("GameScene.world 尚未注入");
+      throw new Error("GameScene 宿主对象尚未注入");
     }
-    return this.__host.world;
+    return this.__host;
+  }
+  get world() {
+    return this._requireHost().world;
+  }
+  get camera() {
+    return this._requireHost().camera;
+  }
+  get size() {
+    return this._requireHost().size;
+  }
+  get children() {
+    return this._requireHost().children;
+  }
+  add(component) {
+    this._requireHost().add(component);
+  }
+  addAll(components) {
+    this._requireHost().addAll(components);
+  }
+  remove(component) {
+    this._requireHost().remove(component);
+  }
+  removeAll(components) {
+    this._requireHost().removeAll(components);
   }
   onLoad() {}
   onMount() {}
@@ -46,6 +70,66 @@ export class GameScene {
   onRemove() {}
   onDispose() {}
 }
+
+export class Vector2 extends __df.FlameProxy {
+  constructor(__o) {
+    if (__df.FlameProxy.__isInit(arguments[0])) {
+      super(arguments[0]);
+    } else {
+      let x = (__o && __o.x !== undefined) ? __o.x : 0;
+      let y = (__o && __o.y !== undefined) ? __o.y : 0;
+      super(__df.FlameProxy.__init("Vector2", { "x": x, "y": y }));
+    }
+  }
+  get x() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "x" }));
+  }
+  set x(v) {
+    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "x", "v": v });
+  }
+  get y() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "y" }));
+  }
+  set y(v) {
+    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "y", "v": v });
+  }
+  setValues(x, y) {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setValues", "a": [x, y] }));
+  }
+  clone() {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "clone", "a": [] }));
+  }
+}
+__df.flame.register("Vector2", Vector2);
+
+export class Viewfinder extends __df.FlameProxy {
+  constructor(__init) {
+    super(__init);
+  }
+  get zoom() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "zoom" }));
+  }
+  set zoom(v) {
+    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "zoom", "v": v });
+  }
+  get position() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "position" }));
+  }
+  set position(v) {
+    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "position", "v": v });
+  }
+}
+__df.flame.register("Viewfinder", Viewfinder);
+
+export class CameraComponent extends __df.FlameProxy {
+  constructor(__init) {
+    super(__init);
+  }
+  get viewfinder() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "viewfinder" }));
+  }
+}
+__df.flame.register("CameraComponent", CameraComponent);
 
 export class Component extends __df.FlameProxy {
   constructor(__init) {
@@ -139,13 +223,9 @@ export class SvgComponent extends PositionComponent {
 }
 __df.flame.register("SvgComponent", SvgComponent);
 
-export class World extends __df.FlameProxy {
+export class World extends Component {
   constructor(__init) {
-    if (__df.FlameProxy.__isInit(__init)) {
-      super(__init);
-    } else {
-      super(__df.FlameProxy.__init("World", {}));
-    }
+    super(__init);
   }
   add(component) {
     return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "add", "a": [component] }));
@@ -158,6 +238,48 @@ export class World extends __df.FlameProxy {
   }
 }
 __df.flame.register("World", World);
+''';
+
+const String _gameApiSceneJs = r'''
+import { GameScene, PositionComponent, Vector2 } from './flame_api.js';
+
+export class ApiScene extends GameScene {
+  constructor() {
+    super();
+    this.sizeX = 0;
+    this.sizeY = 0;
+    this.zoom = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.countAdd = 0;
+    this.countAddAll = 0;
+    this.countRemove = 0;
+    this.countRemoveAll = 0;
+  }
+  onLoad() {
+    if (this.restored) {
+      return;
+    }
+    this.sizeX = this.size.x;
+    this.sizeY = this.size.y;
+    this.camera.viewfinder.zoom = 1.5;
+    this.zoom = this.camera.viewfinder.zoom;
+    const v = new Vector2(5, 6);
+    v.setValues(7, 8);
+    this.vx = v.x;
+    this.vy = v.y;
+    const p1 = new PositionComponent({ x: 1, y: 2, width: 3, height: 4 });
+    const p2 = new PositionComponent({ x: 5, y: 6, width: 7, height: 8 });
+    this.add(p1);
+    this.countAdd = this.children.length;
+    this.addAll([p2]);
+    this.countAddAll = this.children.length;
+    this.remove(p1);
+    this.countRemove = this.children.length;
+    this.removeAll([p2]);
+    this.countRemoveAll = this.children.length;
+  }
+}
 ''';
 
 const String _sceneJs = r'''
@@ -317,6 +439,54 @@ export class ScopeScene extends GameScene {
   }
 }
 ''';
+
+class _RootChildrenScene extends GameScene {
+  int rootCount = 0;
+  bool hasWorld = false;
+  bool hasCamera = false;
+
+  @override
+  void onLoad() {
+    final list = children;
+    rootCount = list.length;
+    hasWorld = list.any((c) => c is df.World);
+    hasCamera = list.any((c) => c is df.CameraComponent);
+  }
+}
+
+class _GameApiDartScene extends GameScene {
+  double sizeX = 0;
+  double sizeY = 0;
+  double zoom = 0;
+  double vx = 0;
+  double vy = 0;
+  int countAdd = 0;
+  int countAddAll = 0;
+  int countRemove = 0;
+  int countRemoveAll = 0;
+
+  @override
+  void onLoad() {
+    sizeX = size.x;
+    sizeY = size.y;
+    camera.viewfinder.zoom = 1.5;
+    zoom = camera.viewfinder.zoom;
+    final v = df.Vector2(5, 6);
+    v.setValues(7, 8);
+    vx = v.x;
+    vy = v.y;
+    final p1 = df.PositionComponent(x: 1, y: 2, width: 3, height: 4);
+    final p2 = df.PositionComponent(x: 5, y: 6, width: 7, height: 8);
+    add(p1);
+    countAdd = children.length;
+    addAll([p2]);
+    countAddAll = children.length;
+    remove(p1);
+    countRemove = children.length;
+    removeAll([p2]);
+    countRemoveAll = children.length;
+  }
+}
 
 class _ScopedDartScene extends GameScene {
   @override
@@ -503,6 +673,93 @@ void main() {
     expect(moved.position.y, 4);
     expect(moved.size.x, 5);
     expect(moved.size.y, 6);
+  });
+
+  test('GameScene.camera / size / add / addAll / remove / removeAll / children（JS 通道）', () {
+    final rig = TestRig();
+    addTearDown(rig.dispose);
+
+    final session = ScriptSession.load(
+      buildId: 'b1',
+      entry: const ScriptEntry(
+        id: 'api_scene',
+        entry: 'ApiScene',
+        file: 'api_scene.js',
+        sha256: 'unused',
+        size: 0,
+      ),
+      moduleSources: const {
+        'api_scene.js': _gameApiSceneJs,
+        'flame_api.js': _flameApiJs,
+      },
+      engine: rig.engine,
+      onError: rig.errors.add,
+    );
+    addTearDown(session.dispose);
+
+    expect(rig.errors, isEmpty);
+    final snap = jsonDecode(session.snapshotJson()!) as Map<String, dynamic>;
+    expect(snap['sizeX'], 480);
+    expect(snap['sizeY'], 800);
+    expect(rig.camera.viewfinder.zoom, 1.5);
+    expect(snap['zoom'], 1.5);
+    expect(snap['vx'], 7);
+    expect(snap['vy'], 8);
+    expect(snap['countAdd'], 1);
+    expect(snap['countAddAll'], 2);
+    expect(snap['countRemove'], 1);
+    expect(snap['countRemoveAll'], 0);
+    expect(rig.gameRoot.children, isEmpty);
+  });
+
+  test('GameScene.camera / size / add / remove（Dart 原生代理）', () {
+    final rig = TestRig();
+    addTearDown(rig.dispose);
+
+    final scene = _GameApiDartScene();
+    scene.bindGame(
+      world: df.worldFromHandle(rig.flameRegistry.worldHandle),
+      camera: df.cameraFromHandle(rig.flameRegistry.cameraHandle),
+      size: df.vector2FromHandle(rig.flameRegistry.sizeHandle),
+    );
+    scene.onLoad();
+
+    expect(rig.errors, isEmpty);
+    expect(scene.sizeX, 480);
+    expect(scene.sizeY, 800);
+    expect(rig.camera.viewfinder.zoom, 1.5);
+    expect(scene.zoom, 1.5);
+    expect(scene.vx, 7);
+    expect(scene.vy, 8);
+    expect(scene.countAdd, 1);
+    expect(scene.countAddAll, 2);
+    expect(scene.countRemove, 1);
+    expect(scene.countRemoveAll, 0);
+    expect(rig.gameRoot.children, isEmpty);
+  });
+
+  testWidgets('GameScene.children 返回真实游戏根子节点（含 World / CameraComponent）',
+      (tester) async {
+    final scene = _RootChildrenScene();
+    final runtime = NativeSceneRuntime(scene);
+    final game = DynamicFlameGame(runtime: runtime, spriteTheme: _theme);
+    addTearDown(game.disposeForTest);
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
+      for (var i = 0; i < 100 && !runtime.isRunning; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+      expect(game.status.value.lastError, isNull);
+      expect(scene.rootCount, greaterThanOrEqualTo(2));
+      expect(scene.hasWorld, isTrue);
+      expect(scene.hasCamera, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
   });
 
   test('GameScene.world 直接使用宿主注入的 DynamicFlameGame world（Dart 原生）', () {

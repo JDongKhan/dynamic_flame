@@ -1,8 +1,8 @@
 // dynamic_flame generated module — DO NOT EDIT.
 // module: scripts/shooter_scene.js | source: scripts/shooter_scene.dart
-import { ShapeComponent, World } from '../flame.js';
+import { ShapeComponent, Vector2, World } from '../flame.js';
 import { SvgComponent } from '../packages/flame_svg.js';
-import { GameScene, Hud, Input, View } from '../runtime.js';
+import { GameScene, Hud, Input } from '../runtime.js';
 import { GameConfig } from './model/config.js';
 import { Bullet, Enemy, clamp } from './model/entities.js';
 export class ShooterScene extends GameScene {
@@ -32,8 +32,8 @@ export class ShooterScene extends GameScene {
   }
   startFresh() {
     let spec = GameConfig.player;
-    (this.playerX = (View.width / 2));
-    (this.playerY = (View.height - 110));
+    (this.playerX = (this.size.x / 2));
+    (this.playerY = (this.size.y - 110));
     let visual = new SvgComponent({"filename": spec.svg, "x": this.playerX, "y": this.playerY, "width": (spec.visual).width, "height": (spec.visual).height, "priority": 3});
     (this.player = visual);
     this.world.add(visual);
@@ -51,7 +51,7 @@ export class ShooterScene extends GameScene {
   }
   spawnEnemy() {
     let spec = GameConfig.nextEnemySpec(this.nextRand());
-    let x = (30 + (this.nextRand() * ((View.width - 60))));
+    let x = (30 + (this.nextRand() * ((this.size.x - 60))));
     let speed = ((spec.speedBase + (this.elapsed * spec.speedGrowth)) + (this.nextRand() * spec.speedJitter));
     let phase = ((this.nextRand() * Math.PI) * 2);
     let visual = new ShapeComponent({"shape": (spec.visual).shape, "color": (spec.visual).color, "x": x, "y": (-24), "width": (spec.visual).width, "height": (spec.visual).height, "priority": 1});
@@ -105,8 +105,8 @@ export class ShooterScene extends GameScene {
         }
     (this.elapsed += dt);
     let pSpec = GameConfig.player;
-    (this.playerX = clamp((this.playerX + ((Input.axisX * pSpec.speed) * dt)), 24, (View.width - 24)));
-    (this.playerY = clamp((this.playerY + ((Input.axisY * pSpec.speed) * dt)), 40, (View.height - 30)));
+    (this.playerX = clamp((this.playerX + ((Input.axisX * pSpec.speed) * dt)), 24, (this.size.x - 24)));
+    (this.playerY = clamp((this.playerY + ((Input.axisY * pSpec.speed) * dt)), 40, (this.size.y - 30)));
     (p).moveTo(this.playerX, this.playerY);
     (this.fireCooldown -= dt);
     if ((this.fireCooldown <= 0)) {
@@ -133,11 +133,11 @@ export class ShooterScene extends GameScene {
           let eSpec = GameConfig.enemySpecOf(e.kind);
           (e.y += (e.speed * dt));
           if ((eSpec.trajectory == "zigzag")) {
-                  (e.x = clamp((e.x + (((Math.cos((((this.elapsed * eSpec.swayFreq) * 1.8) + e.phase)) * eSpec.swayAmp) * 1.4) * dt)), 20, (View.width - 20)));
+                  (e.x = clamp((e.x + (((Math.cos((((this.elapsed * eSpec.swayFreq) * 1.8) + e.phase)) * eSpec.swayAmp) * 1.4) * dt)), 20, (this.size.x - 20)));
                 } else {
-                  (e.x = clamp((e.x + ((Math.sin(((this.elapsed * eSpec.swayFreq) + e.phase)) * eSpec.swayAmp) * dt)), 20, (View.width - 20)));
+                  (e.x = clamp((e.x + ((Math.sin(((this.elapsed * eSpec.swayFreq) + e.phase)) * eSpec.swayAmp) * dt)), 20, (this.size.x - 20)));
                 }
-          if ((e.y > (View.height + 30))) {
+          if ((e.y > (this.size.y + 30))) {
                   this.removeEnemyAt(i);
                 } else {
                   (e.visual).moveTo(e.x, e.y);

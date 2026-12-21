@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:ui';
 
 import 'package:dynamic_flame_script/flame.dart' as script;
+import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
 
 import '../script/host_bridge.dart';
@@ -75,9 +76,33 @@ class _FlameProxyEntry {
 /// `PositionComponent` 等）都只持有一个整型句柄；所有成员访问都落到这里，
 /// 由宿主在真实实例上执行同名方法/属性读取。
 class FlameProxyRegistry {
-  FlameProxyRegistry({required World world, required ErrorSink onError})
-      : _onError = onError {
+  FlameProxyRegistry({
+    required World world,
+    required ErrorSink onError,
+    CameraComponent? camera,
+    Component? game,
+    Vector2? size,
+  }) : _onError = onError {
+    final cameraComp = camera ??
+        CameraComponent.withFixedResolution(
+          width: size?.x ?? 480,
+          height: size?.y ?? 800,
+        );
+    final gameRoot = game ?? Component();
+    final gameSize = size ?? cameraComp.viewport.virtualSize;
     _worldEntry = _register('World', world);
+    _gameEntry = _register('Game', gameRoot);
+    _cameraEntry = _register('CameraComponent', cameraComp);
+    _sizeEntry = _register('Vector2', gameSize);
+    _register('Viewfinder', cameraComp.viewfinder);
+    _register('Viewport', cameraComp.viewport);
+    registerType('Vector2', (args) {
+      return Vector2(
+        args.number('x', at: 0),
+        args.number('y', at: 1),
+      );
+    });
+    registerType('CameraComponent', (args) => CameraComponent());
     registerType('PositionComponent', (args) {
       return _ProxyRectComponent(
         position: Vector2(args.number('x'), args.number('y')),
@@ -120,9 +145,21 @@ class FlameProxyRegistry {
   final Map<int, _FlameProxyEntry> _entries = {};
   final HashMap<Object, _FlameProxyEntry> _byTarget = HashMap.identity();
   late final _FlameProxyEntry _worldEntry;
+  late final _FlameProxyEntry _gameEntry;
+  late final _FlameProxyEntry _cameraEntry;
+  late final _FlameProxyEntry _sizeEntry;
   int _nextHandle = 1;
 
   int get worldHandle => _worldEntry.handle;
+
+  /// 当前游戏根对象（`FlameGame`）的句柄，支持 `add/addAll/remove/removeAll/children`。
+  int get gameHandle => _gameEntry.handle;
+
+  /// 当前游戏相机 `CameraComponent` 的句柄。
+  int get cameraHandle => _cameraEntry.handle;
+
+  /// 当前游戏逻辑视口尺寸 `Vector2` 的句柄。
+  int get sizeHandle => _sizeEntry.handle;
 
   /// `World` 引用（`{"$ref": "World", "h": 1}`），供 `Flame.world` 通道返回。
   Map<String, Object?> get worldRef => _refMap(_worldEntry);
@@ -159,6 +196,119 @@ class FlameProxyRegistry {
     final args = _argsOf(payload);
     final pos = args.positional;
     final named = args.named;
+
+    if (identical(target, _gameEntry.target)) {
+      switch (member) {
+        case 'add':
+          targetComponent(target).add(_componentArg(pos, named, 0, 'component'));
+          return null;
+        case 'addAll':
+          for (final item in _componentList(pos, named)) {
+            targetComponent(target).add(item);
+          }
+          return null;
+        case 'remove':
+          targetComponent(target).remove(_componentArg(pos, named, 0, 'component'));
+          return null;
+        case 'removeAll':
+          targetComponent(target).removeAll(_componentList(pos, named));
+          return null;
+      }
+      _unknown(entry, '方法', member);
+    }
+
+    if (target is Vector2) {
+      switch (member) {
+        case 'setValues':
+          final x = _doubleArg(pos, named, 0, 'x');
+          final yValue = pos.length > 1 ? _requireNumber(pos[1], 'y') : named['y'];
+          target.setValues(x, yValue is num ? yValue.toDouble() : x);
+          return null;
+        case 'setFrom':
+          final other = pos.isNotEmpty ? pos[0] : named['other'];
+          if (other is! Vector2) {
+            throw StateError('Vector2.setFrom 需要 Vector2 实参，实际: $other');
+          }
+          target.setFrom(other);
+          return null;
+        case 'setZero':
+          target.setZero();
+          return null;
+        case 'clone':
+          return _refMap(_register('Vector2', target.clone()));
+        case 'add':
+          final other = pos.isNotEmpty ? pos[0] : named['other'];
+          if (other is! Vector2) {
+            throw StateError('Vector2.add 需要 Vector2 实参，实际: $other');
+          }
+          target.add(other);
+          return null;
+        case 'subtract':
+          final other = pos.isNotEmpty ? pos[0] : named['other'];
+          if (other is! Vector2) {
+            throw StateError('Vector2.subtract 需要 Vector2 实参，实际: $other');
+          }
+          target.sub(other);
+          return null;
+        case 'scaled':
+          final factor = _doubleArg(pos, named, 0, 'factor');
+          return _refMap(_register('Vector2', target.scaled(factor)));
+      }
+      _unknown(entry, '方法', member);
+    }
+
+    if (target is CameraComponent) {
+      switch (member) {
+        case 'follow':
+          final component = _componentArg(pos, named, 0, 'target');
+          if (component is! PositionComponent) {
+            throw StateError('CameraComponent.follow 需要 PositionComponent 实参，实际: $component');
+          }
+          final maxSpeed = named['maxSpeed'];
+          target.follow(
+            component,
+            maxSpeed: maxSpeed is num ? maxSpeed.toDouble() : double.infinity,
+            horizontalOnly: named['horizontalOnly'] == true,
+            verticalOnly: named['verticalOnly'] == true,
+            snap: named['snap'] == true,
+          );
+          return null;
+        case 'stop':
+          target.stop();
+          return null;
+        case 'moveTo':
+          final point = _vectorArg(pos, named, 0, 'point');
+          final speed = named['speed'];
+          target.moveTo(point, speed: speed is num ? speed.toDouble() : double.infinity);
+          return null;
+        case 'moveBy':
+          final offset = _vectorArg(pos, named, 0, 'offset');
+          final speed = named['speed'];
+          target.moveBy(offset, speed: speed is num ? speed.toDouble() : double.infinity);
+          return null;
+      }
+      _unknown(entry, '方法', member);
+    }
+
+    if (target is Viewfinder) {
+      switch (member) {
+        case 'globalToLocal':
+          return _refMap(_register('Vector2', target.globalToLocal(_vectorArg(pos, named, 0, 'point'))));
+        case 'localToGlobal':
+          return _refMap(_register('Vector2', target.localToGlobal(_vectorArg(pos, named, 0, 'point'))));
+      }
+      _unknown(entry, '方法', member);
+    }
+
+    if (target is Viewport) {
+      switch (member) {
+        case 'globalToLocal':
+          return _refMap(_register('Vector2', target.globalToLocal(_vectorArg(pos, named, 0, 'point'))));
+        case 'localToGlobal':
+          return _refMap(_register('Vector2', target.localToGlobal(_vectorArg(pos, named, 0, 'point'))));
+      }
+      _unknown(entry, '方法', member);
+    }
 
     if (target is World) {
       switch (member) {
@@ -236,6 +386,69 @@ class FlameProxyRegistry {
       _unknown(entry, '属性', property);
     }
 
+    if (identical(target, _gameEntry.target)) {
+      if (property == 'children') {
+        return _componentRefs((target as Component).children);
+      }
+      if (property == 'childCount') {
+        return (target as Component).children.length;
+      }
+      _unknown(entry, '属性', property);
+    }
+
+    if (target is CameraComponent) {
+      switch (property) {
+        case 'viewfinder':
+          return _refMap(_register('Viewfinder', target.viewfinder));
+        case 'viewport':
+          return _refMap(_register('Viewport', target.viewport));
+        case 'world':
+          final w = target.world;
+          return w == null ? null : _refMap(_register('World', w));
+      }
+    }
+
+    if (target is Viewfinder) {
+      switch (property) {
+        case 'position':
+          return _refMap(_register('Vector2', target.position));
+        case 'zoom':
+          return target.zoom;
+        case 'angle':
+          return target.angle;
+        case 'visibleGameSize':
+          final v = target.visibleGameSize;
+          return v == null ? null : _refMap(_register('Vector2', v));
+      }
+      _unknown(entry, '属性', property);
+    }
+
+    if (target is Viewport) {
+      switch (property) {
+        case 'size':
+          return _refMap(_register('Vector2', target.size));
+        case 'virtualSize':
+          return _refMap(_register('Vector2', target.virtualSize));
+        case 'position':
+          return _refMap(_register('Vector2', target.position));
+      }
+      _unknown(entry, '属性', property);
+    }
+
+    if (target is Vector2) {
+      switch (property) {
+        case 'x':
+          return target.x;
+        case 'y':
+          return target.y;
+        case 'length':
+          return target.length;
+        case 'lengthSquared':
+          return target.length2;
+      }
+      _unknown(entry, '属性', property);
+    }
+
     if (target is _ProxyShapeComponent) {
       switch (property) {
         case 'shape':
@@ -274,6 +487,57 @@ class FlameProxyRegistry {
     final entry = _require(handle, property);
     final target = entry.target;
     final decoded = _decodeArg(value);
+
+    if (target is Vector2) {
+      if (property == 'x') {
+        target.x = _requireNumber(decoded, property);
+        return;
+      }
+      if (property == 'y') {
+        target.y = _requireNumber(decoded, property);
+        return;
+      }
+      _unknown(entry, '属性', property);
+    }
+
+    if (target is CameraComponent) {
+      if (property == 'world') {
+        final value = decoded;
+        if (value != null && value is! World) {
+          throw StateError('CameraComponent.world 需要 World 或 null，实际: $value');
+        }
+        target.world = value as World?;
+        return;
+      }
+      _unknown(entry, '属性', property);
+    }
+
+    if (target is Viewfinder) {
+      switch (property) {
+        case 'position':
+          target.position = _vectorFrom(decoded, property);
+          return;
+        case 'zoom':
+          target.zoom = _requireNumber(decoded, property);
+          return;
+        case 'angle':
+          target.angle = _requireNumber(decoded, property);
+          return;
+        case 'visibleGameSize':
+          target.visibleGameSize =
+              decoded == null ? null : _vectorFrom(decoded, property);
+          return;
+      }
+      _unknown(entry, '属性', property);
+    }
+
+    if (target is Viewport) {
+      if (property == 'position') {
+        target.position = _vectorFrom(decoded, property);
+        return;
+      }
+      _unknown(entry, '属性', property);
+    }
 
     if (target is _ProxyShapeComponent) {
       switch (property) {
@@ -357,6 +621,9 @@ class FlameProxyRegistry {
       };
 
   String _guessType(Component component) {
+    if (component is World) return 'World';
+    if (component is CameraComponent) return 'CameraComponent';
+    if (component is _ProxyShapeComponent) return 'ShapeComponent';
     if (component is PositionComponent) return 'PositionComponent';
     return 'Component';
   }
@@ -427,6 +694,39 @@ class FlameProxyRegistry {
   Component _asComponent(Object? value, String op) {
     if (value is Component) return value;
     throw StateError('$op 需要 Component 实参，实际: $value');
+  }
+
+  Component targetComponent(Object? target) => target as Component;
+
+  List<Component> _componentList(List<Object?> pos, Map<String, Object?> named) {
+    final raw = pos.length == 1 && pos.first is List
+        ? (pos.first as List).cast<Object?>()
+        : (pos.isNotEmpty ? pos : (named['components'] as List?)?.cast<Object?>() ?? const []);
+    return raw.map((e) => _asComponent(e, 'addAll/removeAll')).toList();
+  }
+
+  Vector2 _vectorArg(
+    List<Object?> pos,
+    Map<String, Object?> named,
+    int index,
+    String name,
+  ) {
+    final value = index < pos.length ? pos[index] : named[name];
+    return _vectorFrom(value, name);
+  }
+
+  Vector2 _vectorFrom(Object? value, String name) {
+    if (value is Vector2) return value;
+    throw StateError('Flame 代理参数 "$name" 需要 Vector2，实际: $value');
+  }
+
+  List<Object?> _componentRefs(Iterable<Component> children) {
+    final out = <Object?>[];
+    for (final child in children) {
+      final entry = _byTarget[child] ?? _register(_guessType(child), child);
+      out.add(_refMap(entry));
+    }
+    return out;
   }
 
   double _doubleArg(

@@ -93,7 +93,13 @@ class DynamicFlameGame extends FlameGame implements DynamicFlameGameHost {
     // 让世界坐标 (0,0) 对齐逻辑视口左上角：逻辑坐标范围 = [0,logicalWidth] × [0,logicalHeight]。
     camera.viewfinder.position = Vector2(logicalWidth / 2, logicalHeight / 2);
     bridge.addErrorSink(reportError);
-    flameRegistry = FlameProxyRegistry(world: world, onError: reportError);
+    flameRegistry = FlameProxyRegistry(
+      world: world,
+      camera: camera,
+      game: this,
+      size: size,
+      onError: reportError,
+    );
     entities = EntityStore(world: world, theme: spriteTheme, onError: reportError);
     // 绑定原生能力宿主：Dart 侧直接调用 Stage.* / Input.* / Hud.* / View.*
     // 以及 Flame 代理类时落到这里；JS 脚本则经通道调回同名 Dart 方法后同样落到这里。
@@ -285,6 +291,15 @@ class _GameNativeHost implements FlameNativeHost {
   // ---- Flame 对象代理 ----
   @override
   int get flameWorldHandle => game.flameRegistry.worldHandle;
+
+  @override
+  int get flameGameHandle => game.flameRegistry.gameHandle;
+
+  @override
+  int get flameCameraHandle => game.flameRegistry.cameraHandle;
+
+  @override
+  int get flameSizeHandle => game.flameRegistry.sizeHandle;
 
   @override
   int flameCreate(String type, Object? args) =>

@@ -101,6 +101,15 @@ class TestNativeHost implements FlameNativeHost {
   int get flameWorldHandle => registry.worldHandle;
 
   @override
+  int get flameGameHandle => registry.gameHandle;
+
+  @override
+  int get flameCameraHandle => registry.cameraHandle;
+
+  @override
+  int get flameSizeHandle => registry.sizeHandle;
+
+  @override
   int flameCreate(String type, Object? args) => registry.create(type, args);
 
   @override
@@ -126,10 +135,19 @@ class TestRig {
     bridge = HostBridge();
     bridge.addErrorSink(errors.add);
     world = World();
+    camera = CameraComponent.withFixedResolution(width: 480, height: 800);
+    gameRoot = Component();
+    gameSize = Vector2(480, 800);
     store = EntityStore(world: world, theme: kTestTheme, onError: errors.add);
     hud = HudState();
     input = InputState();
-    flameRegistry = FlameProxyRegistry(world: world, onError: errors.add);
+    flameRegistry = FlameProxyRegistry(
+      world: world,
+      camera: camera,
+      game: gameRoot,
+      size: gameSize,
+      onError: errors.add,
+    );
     nativeHost = TestNativeHost(
       store: store,
       hud: hud,
@@ -145,6 +163,9 @@ class TestRig {
 
   late final HostBridge bridge;
   late final World world;
+  late final CameraComponent camera;
+  late final Component gameRoot;
+  late final Vector2 gameSize;
   late final FlameProxyRegistry flameRegistry;
   late final EntityStore store;
   late final HudState hud;

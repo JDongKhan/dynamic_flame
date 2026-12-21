@@ -13,11 +13,35 @@ export class GameScene {
   bindHost(host) {
     this.__host = host;
   }
-  get world() {
+  _requireHost() {
     if (!this.__host) {
-      throw new Error("GameScene.world 尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
+      throw new Error("GameScene 宿主对象尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
     }
-    return this.__host.world;
+    return this.__host;
+  }
+  get world() {
+    return this._requireHost().world;
+  }
+  get camera() {
+    return this._requireHost().camera;
+  }
+  get size() {
+    return this._requireHost().size;
+  }
+  get children() {
+    return this._requireHost().children;
+  }
+  add(component) {
+    this._requireHost().add(component);
+  }
+  addAll(components) {
+    this._requireHost().addAll(components);
+  }
+  remove(component) {
+    this._requireHost().remove(component);
+  }
+  removeAll(components) {
+    this._requireHost().removeAll(components);
   }
   onLoad() {}
   onMount() {}
@@ -58,13 +82,5 @@ export class Input {
   }
   static isKeyTapped(key) {
     return _app_host_.invoke("Input.isKeyTapped", Array.prototype.slice.call(arguments));
-  }
-}
-export class View {
-  static get width() {
-    return _app_host_.invoke("View.width", []);
-  }
-  static get height() {
-    return _app_host_.invoke("View.height", []);
   }
 }

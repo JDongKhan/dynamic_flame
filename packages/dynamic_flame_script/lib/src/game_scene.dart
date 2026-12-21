@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dynamic_flame_annotations/dynamic_flame_annotations.dart';
 
 import 'flame.dart';
+import 'native_host.dart';
 
 /// 场景脚本基类。被 `@PatchEntry` 标注的子类会被一比一翻译为同名 JS 类。
 ///
@@ -21,6 +22,8 @@ import 'flame.dart';
 /// 宿主侧实体保持不变，因此快照里保存的实体 id 在新脚本里继续有效。
 class GameScene {
   World? _world;
+  CameraComponent? _camera;
+  Vector2? _size;
 
   /// 由宿主直接注入当前游戏的 `World` 代理（`DynamicFlameGame` 的 world）。
   ///
@@ -28,6 +31,18 @@ class GameScene {
   /// 由 JS runtime 调 `bindHost(gameHost)` 注入宿主对象集合，再经 HostInjected getter 取 world。
   void bindWorld(World world) {
     _world = world;
+  }
+
+  /// 由宿主把当前 `DynamicFlameGame` 的对象集合注入原生场景（对应 JS 侧
+  /// `bindHost(gameHost)`）：world / camera / size。
+  void bindGame({
+    required World world,
+    required CameraComponent camera,
+    required Vector2 size,
+  }) {
+    _world = world;
+    _camera = camera;
+    _size = size;
   }
 
   /// 当前游戏自己的 Flame `World` 代理。
@@ -44,6 +59,84 @@ class GameScene {
       );
     }
     return world;
+  }
+
+  /// 当前游戏相机代理（对应 `FlameGame.camera`）。
+  ///
+  /// Dart 原生侧使用 [bindGame] 注入的真实游戏相机代理；JS 侧由手写的
+  /// JS `GameScene` 基类从 `this.__host.camera` 获取（走 `Flame.camera` 宿主通道）。
+  @HostInjected('Flame.camera')
+  CameraComponent get camera {
+    final camera = _camera;
+    if (camera == null) {
+      throw StateError(
+        'GameScene.camera 尚未注入：请通过 DynamicFlameGame / NativeSceneRunner 启动脚本',
+      );
+    }
+    return camera;
+  }
+
+  /// 当前游戏逻辑视口尺寸（对应 `FlameGame.size`，类型为 `Vector2`）。
+  ///
+  /// Dart 原生侧使用 [bindGame] 注入；JS 侧由手写的 JS `GameScene` 基类从
+  /// `this.__host.size` 获取（走 `Flame.size` 宿主通道）。
+  @HostInjected('Flame.size')
+  Vector2 get size {
+    final size = _size;
+    if (size == null) {
+      throw StateError(
+        'GameScene.size 尚未注入：请通过 DynamicFlameGame / NativeSceneRunner 启动脚本',
+      );
+    }
+    return size;
+  }
+
+  /// 把组件添加到当前游戏根节点（对应 `FlameGame.add`）。
+  ///
+  /// 宿主在真实 `DynamicFlameGame` 上执行同名操作；若只想加入当前世界，
+  /// 仍可使用 `world.add(component)`。
+  void add(Component component) {
+    FlameNative.host.flameCall(
+      FlameNative.host.flameGameHandle,
+      'add',
+      [component],
+    );
+  }
+
+  /// 批量添加组件（对应 `FlameGame.addAll`）。
+  void addAll(Iterable<Component> components) {
+    FlameNative.host.flameCall(
+      FlameNative.host.flameGameHandle,
+      'addAll',
+      [components.toList()],
+    );
+  }
+
+  /// 从当前游戏根节点移除组件（对应 `FlameGame.remove`）。
+  void remove(Component component) {
+    FlameNative.host.flameCall(
+      FlameNative.host.flameGameHandle,
+      'remove',
+      [component],
+    );
+  }
+
+  /// 批量移除组件（对应 `FlameGame.removeAll`）。
+  void removeAll(Iterable<Component> components) {
+    FlameNative.host.flameCall(
+      FlameNative.host.flameGameHandle,
+      'removeAll',
+      [components.toList()],
+    );
+  }
+
+  /// 当前游戏根节点的直接子组件（对应 `FlameGame.children`）。
+  List<Component> get children {
+    final raw = FlameNative.host.flameGet(
+      FlameNative.host.flameGameHandle,
+      'children',
+    );
+    return (decodeFlameValue(raw) as List).cast<Component>();
   }
 
   /// 当前场景是否由快照恢复而来。

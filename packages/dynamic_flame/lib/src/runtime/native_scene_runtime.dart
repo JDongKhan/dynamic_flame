@@ -1,5 +1,6 @@
 import 'package:dynamic_flame_script/dynamic_flame_script.dart';
-import 'package:dynamic_flame_script/flame.dart' show worldFromHandle;
+import 'package:dynamic_flame_script/flame.dart'
+    show cameraFromHandle, vector2FromHandle, worldFromHandle;
 
 import '../game/dynamic_flame_runtime.dart';
 
@@ -30,7 +31,11 @@ class NativeSceneRuntime extends DynamicFlameRuntime {
     if (_started || _disposed) return;
     try {
       // 把 DynamicFlameGame 的 world 直接交给原生 GameScene。
-      scene.bindWorld(worldFromHandle(host.flameRegistry.worldHandle));
+      scene.bindGame(
+        world: worldFromHandle(host.flameRegistry.worldHandle),
+        camera: cameraFromHandle(host.flameRegistry.cameraHandle),
+        size: vector2FromHandle(host.flameRegistry.sizeHandle),
+      );
       scene.restored = false;
       await scene.onLoad();
       scene.onMount();

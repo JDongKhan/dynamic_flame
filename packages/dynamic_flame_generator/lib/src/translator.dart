@@ -86,11 +86,35 @@ const String kGameSceneJs = '''export class GameScene {
   bindHost(host) {
     this.__host = host;
   }
-  get world() {
+  _requireHost() {
     if (!this.__host) {
-      throw new Error("GameScene.world 尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
+      throw new Error("GameScene 宿主对象尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
     }
-    return this.__host.world;
+    return this.__host;
+  }
+  get world() {
+    return this._requireHost().world;
+  }
+  get camera() {
+    return this._requireHost().camera;
+  }
+  get size() {
+    return this._requireHost().size;
+  }
+  get children() {
+    return this._requireHost().children;
+  }
+  add(component) {
+    this._requireHost().add(component);
+  }
+  addAll(components) {
+    this._requireHost().addAll(components);
+  }
+  remove(component) {
+    this._requireHost().remove(component);
+  }
+  removeAll(components) {
+    this._requireHost().removeAll(components);
   }
   onLoad() {}
   onMount() {}
@@ -611,6 +635,34 @@ class ModuleTranslator {
     }
     _apiClasses.putIfAbsent(name, () => el);
     _usedPrefixes.add(prefix);
+  }
+
+  /// 登记类型表达式里出现的脚本 API 类（含泛型实参），保证代理类在核心模块里
+  /// 发射、脚本 import 该核心模块（从而加载并注册对应 JS 代理类）。
+  void _requireApiType(DartType? type) {
+    if (type is! InterfaceType) return;
+    final el = type.element;
+    if (el is ClassElement && isScriptApiElement(el)) {
+      _requireApiNamed(el);
+    }
+    for (final arg in type.typeArguments) {
+      _requireApiType(arg);
+    }
+  }
+
+  /// 登记 GameScene 成员的返回类型；访问 `children` 时根节点可能包含
+  /// CameraComponent / World 等宿主内置子组件，一并登记其代理类，保证
+  /// JS 侧 `__df.flame.decode` 能还原成对应代理实例。
+  void _requireGameSceneAccessorTypes(
+    ClassElement gameScene,
+    PropertyAccessorElement accessor,
+  ) {
+    _requireApiType(accessor.returnType);
+    if (accessor.name == 'children') {
+      for (final getter in gameScene.getters) {
+        _requireApiType(getter.returnType);
+      }
+    }
   }
 
   void _requireLocalPrefix(AstNode node, String prefix) {
@@ -1618,36 +1670,30 @@ class ModuleTranslator {
     }
     if (el is PropertyAccessorElement) {
       // 字段 / 顶层变量的读取在 resolved AST 中解析为隐式 getter（PropertyAccessorElement）。
+      final enc = el.enclosingElement;
+      if (enc is ClassElement && isScriptApiElement(enc) && enc.name == 'GameScene') {
+        // GameScene 由 runtime.js 手写基线提供：world / camera / size / children /
+        // restored 等成员在脚本里统一翻译成 this.xxx（JS 版 getter 走宿主通道）。
+        _requireApiNamed(enc);
+        _requireGameSceneAccessorTypes(enc, el);
+        return el.isStatic ? 'GameScene.${e.name}' : 'this.${e.name}';
+      }
       if (isScriptApiElement(el)) {
         final channel = hostChannelOfElement(el);
         if (channel != null) {
-          final rt = el.returnType.element;
-          if (rt is ClassElement && isScriptApiElement(rt)) _requireApiNamed(rt);
-          if (channel == 'Flame.world') {
-            // GameScene.world：JS 手写基类里是走宿主通道的 getter。
-            return el.isStatic ? 'GameScene.world' : 'this.world';
-          }
+          _requireApiType(el.returnType);
           return '__df.flame.getter(${jsonEncode(channel)})';
         }
       }
-      final enc = el.enclosingElement;
-      if (enc is ClassElement &&
-          (_isLocalClass(enc) ||
-              (isScriptApiElement(enc) && enc.name == 'GameScene'))) {
+      if (enc is ClassElement && _isLocalClass(enc)) {
         if (_isIgnoredClass(enc)) {
           _fail(e, '类 ${enc.name} 被 @PatchIgnore 标记，不能参与翻译');
         }
-        if (_isLocalClass(enc)) {
-          _dep(enc, enc.name ?? '');
-        } else if (enc.name == 'GameScene') {
-          // GameScene 由 runtime.js 发射，脚本中的隐式 this.restored 等访问
-          // 同样要显式写成 this.xxx，避免生成未声明标识符。
-          _requireApiNamed(enc);
-        }
+        _dep(enc, enc.name ?? '');
         return el.isStatic ? '${enc.name}.${e.name}' : 'this.${e.name}';
       }
       if (enc is LibraryElement && _isLocalLibrary(enc)) {
-        _dep(enc, _accessorBaseName(el));
+        _dep(el, _accessorBaseName(el));
         return e.name;
       }
     }
@@ -1721,26 +1767,29 @@ class ModuleTranslator {
     return '${_expr(e.prefix, ind)}.${prop.name}';
   }
 
-  /// 目标是否是 `GameScene.world`（源码里的 `world` 或显式 `this.world`）；
-  /// 命中时登记 `World` 代理类（flame.js）并翻译为 `this.world`
-  /// （JS 的 `GameScene` 基类手写实现该 getter，走宿主 `Flame.world` 通道）。
-  bool _isWorldReceiver(Expression target) {
+  /// 目标是否是 `GameScene` 的成员（源码里的 `world` / `camera` / `size` /
+  /// `children` 或显式 `this.world` 等）；命中时登记返回类型对应的代理类
+  /// （flame.js）与 `GameScene`，返回成员名供翻译为 `this.<member>.<prop>`。
+  String? _gameSceneGetterName(Expression target) {
     Element? el;
     if (target is SimpleIdentifier) {
       el = target.element;
     } else if (target is PropertyAccess) {
-      if (target.realTarget is! ThisExpression) return false;
+      if (target.realTarget is! ThisExpression) return null;
       el = target.propertyName.element;
     } else {
-      return false;
+      return null;
     }
-    if (el is! PropertyAccessorElement ||
-        hostChannelOfElement(el) != 'Flame.world') {
-      return false;
+    if (el is! PropertyAccessorElement) return null;
+    final enc = el.enclosingElement;
+    if (enc is! ClassElement ||
+        !isScriptApiElement(enc) ||
+        enc.name != 'GameScene') {
+      return null;
     }
-    final rt = el.returnType.element;
-    if (rt is ClassElement && isScriptApiElement(rt)) _requireApiNamed(rt);
-    return true;
+    _requireApiNamed(enc);
+    _requireGameSceneAccessorTypes(enc, el);
+    return el.name;
   }
 
   String _propertyAccess(PropertyAccess e, int ind) {
@@ -1752,8 +1801,13 @@ class ModuleTranslator {
       if (mapped != null) return mapped;
     }
     final op = e.operator.lexeme;
-    if (_isWorldReceiver(target)) {
-      return 'this.world${op == '?.' ? '?.' : '.'}${prop.name}';
+    final propElement = prop.element;
+    if (propElement is PropertyAccessorElement) {
+      _requireApiType(propElement.returnType);
+    }
+    final receiver = _gameSceneGetterName(target);
+    if (receiver != null) {
+      return 'this.$receiver${op == '?.' ? '?.' : '.'}${prop.name}';
     }
     return '(${_expr(target, ind)})${op == '?.' ? '?.' : '.'}${prop.name}';
   }
@@ -1857,8 +1911,12 @@ class ModuleTranslator {
     }
     if (isCoreType(rt, 'Map')) return _mapMethod(e, target, name, args, ind);
     if (isCoreType(rt, 'Iterable')) return _iterableMethod(e, target, name, args, ind);
-    if (_isWorldReceiver(target)) {
-      return 'this.world.$name(${_callArgs(args, ind)})';
+    if (el is MethodElement && isScriptApiElement(el.enclosingElement)) {
+      _requireApiType(el.returnType);
+    }
+    final receiver = _gameSceneGetterName(target);
+    if (receiver != null) {
+      return 'this.$receiver.$name(${_callArgs(args, ind)})';
     }
     return '(${_expr(target, ind)}).$name(${_callArgs(args, ind)})';
   }

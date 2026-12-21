@@ -114,7 +114,55 @@ export class ShapeComponent extends PositionComponent {
   }
 }
 __df.flame.register("ShapeComponent", ShapeComponent);
-export class World extends __df.FlameProxy {
+export class Vector2 extends __df.FlameProxy {
+  constructor(x, y) {
+    if (__df.FlameProxy.__isInit(arguments[0])) {
+      super(arguments[0]);
+    } else {
+      y = (y === undefined) ? 0 : y;
+      super(__df.FlameProxy.__init("Vector2", [x, y]));
+    }
+  }
+  get x() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "x" }));
+  }
+  set x(value) {
+    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "x", "v": value });
+  }
+  get y() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "y" }));
+  }
+  set y(value) {
+    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "y", "v": value });
+  }
+  get length() {
+    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "length" }));
+  }
+  setValues(x, y) {
+    y = (y === undefined) ? null : y;
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setValues", "a": [x, y] }));
+  }
+  setFrom(other) {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setFrom", "a": [other] }));
+  }
+  setZero() {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setZero", "a": [] }));
+  }
+  clone() {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "clone", "a": [] }));
+  }
+  add(other) {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "add", "a": [other] }));
+  }
+  subtract(other) {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "subtract", "a": [other] }));
+  }
+  scaled(factor) {
+    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "scaled", "a": [factor] }));
+  }
+}
+__df.flame.register("Vector2", Vector2);
+export class World extends Component {
   constructor(__init) {
     if (__df.FlameProxy.__isInit(__init)) {
       super(__init);
