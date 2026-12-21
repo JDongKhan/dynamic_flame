@@ -1,0 +1,14 @@
+example/patch/manifest.json
+  h_7886559d21515a 3,10-11,27-28,42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "cd76e6877a0dce9bc827c56ee636b9eae9b66377",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
