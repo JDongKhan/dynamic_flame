@@ -112,6 +112,21 @@ class PingScene extends GameScene {
     final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
     final names = archive.files.map((f) => f.name).toList();
     expect(names, ['manifest.json', 'ping_scene.js', 'runtime.js']);
+    // runtime.js 顶部带可随补丁热更的运行时支撑代码，同一 buildId 由模块注册表防重
+    final runtimeJs = File(p.join(out.path, kRuntimeModule)).readAsStringSync();
+    expect(runtimeJs, contains('var df = globalThis.__df;'));
+    expect(runtimeJs, contains('df.FlameProxy = class FlameProxy'));
+    expect(runtimeJs, contains('var flame = {'));
+    expect(runtimeJs, contains('df._activateScene = function'));
+    expect(runtimeJs, contains('df.tick = function'));
+    expect(runtimeJs, contains('export class GameScene'));
+    expect(runtimeJs.indexOf('df._activateScene = function'),
+        lessThan(runtimeJs.indexOf('export class GameScene')));
+    // runtime.js 不依赖 / 不 import flame.js，加载顺序由运行时先加载 runtime 保证
+    expect(runtimeJs, isNot(contains('flame.js')));
+    // 生成脚本只 import GameScene/Hud/Input/Stage，不重复内嵌运行时支撑
+    expect(js, isNot(contains('df.FlameProxy')));
+    expect(js, isNot(contains('df._activateScene')));
     final zippedManifest = utf8.decode(
       archive.findFile('manifest.json')!.content as List<int>,
     );
@@ -986,17 +1001,28 @@ class WorldScene extends GameScene {
     expect((manifest['modules'] as List).map((m) => (m as Map)['path']).toSet(),
         containsAll([kRuntimeModule, kFlameModule, 'world_scene.js']));
 
-    // runtime.js 只放自定义框架类（GameScene 手写基线）
+    // runtime.js = 可热更运行时支撑代码（顶部） + 自定义框架类（GameScene 手写基线）
     expect(runtime, contains('// module: runtime.js | source: package:dynamic_flame_script (runtime.js)'));
+    expect(runtime, contains('var df = globalThis.__df;'));
+    expect(runtime, contains('var shared = df._state;'));
+    expect(runtime, contains('df.FlameProxy = class FlameProxy'));
+    expect(runtime, contains('var flame = {'));
+    expect(runtime, contains('df._activateScene = function'));
+    expect(runtime, contains('df.tick = function'));
+    expect(runtime, contains('df.snapshot = function'));
+    expect(runtime, contains('df.stop = function'));
+    expect(runtime.indexOf('df.FlameProxy = class FlameProxy'),
+        lessThan(runtime.indexOf('export class GameScene')));
     expect(runtime, contains('export class GameScene'));
     expect(runtime, contains('get world() {'));
     expect(runtime, contains('bindHost(host)'));
     expect(runtime, contains('return this._requireHost().world;'));
+    expect(runtime, contains('_app_host_.invoke("Game.add"'));
+    expect(runtime, isNot(contains('gameHost')));
+    expect(runtime, contains('df._activateScene = function (moduleKey, entryName, snapshotJson, hostJson)'));
     // JS 版 GameScene 是手写封装，不翻译 Dart 实现（StateError / Dart 注入字段等）
     expect(runtime, isNot(contains('GameSceneHost')));
     expect(runtime, isNot(contains('StateError')));
-    expect(runtime, isNot(contains('FlameProxy')));
-    expect(runtime, isNot(contains('Flame.')));
     expect(runtime, isNot(contains('class World')));
 
     // flame.js 只放 Flame 框架代理类
@@ -1015,10 +1041,13 @@ class WorldScene extends GameScene {
       flame.indexOf('class Component extends'),
       lessThan(flame.indexOf('class PositionComponent extends')),
     );
-    expect(flame, contains('this.__h'));
-    expect(flame, contains('_app_host_.invoke("Flame.call"'));
-    expect(flame, contains('_app_host_.invoke("Flame.get"'));
-    expect(flame, contains('_app_host_.invoke("Flame.set"'));
+    expect(flame, contains('this.__memberGet('));
+    expect(flame, contains('this.__memberSet('));
+    expect(flame, contains('this.__memberCall('));
+    expect(runtime, contains('__memberCall(method, args)'));
+    expect(runtime, contains('_app_host_.invoke("Handle.call"'));
+    expect(runtime, contains('_app_host_.invoke("Handle.get"'));
+    expect(runtime, contains('_app_host_.invoke("Handle.set"'));
     // 未用到的 SvgComponent 不会发射
     expect(flame, isNot(contains('class SvgComponent')));
   });
@@ -1077,8 +1106,8 @@ class ShapeScene extends GameScene {
     final flame = File(p.join(out.path, kFlameModule)).readAsStringSync();
     expect(flame, contains('export class ShapeComponent extends PositionComponent'));
     expect(flame, contains('__df.flame.register("ShapeComponent", ShapeComponent);'));
-    expect(flame, contains('_app_host_.invoke("Flame.get", { "h": this.__h, "p": "alpha" })'));
-    expect(flame, contains('_app_host_.invoke("Flame.set", { "h": this.__h, "p": "shape", "v": value })'));
+    expect(flame, contains('return this.__memberGet("alpha");'));
+    expect(flame, contains('this.__memberSet("shape", value);'));
     expect(flame, isNot(contains('GameScene')));
   });
 

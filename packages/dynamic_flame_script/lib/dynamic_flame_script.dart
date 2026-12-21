@@ -7,6 +7,7 @@
 ///   宿主能力经 [FlameNativeHost] 绑定实现。
 library;
 
+export 'src/handle.dart';
 export 'src/hud.dart';
 export 'src/input.dart';
 export 'src/native_host.dart';

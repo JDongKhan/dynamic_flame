@@ -70,14 +70,15 @@ String coreModuleOfClass(ClassElement el) {
 /// JS 版 `GameScene` 基类：手写封装，不经由 Dart 源码翻译。
 ///
 /// 只提供运行时维护字段 `restored`、生命周期空实现、不进入快照的 `__host`
-/// 注入点（由 JS runtime 调 `bindHost(host)` 传入宿主对象集合），以及 world
-/// getter（读取注入 host 上的 HostInjected `world`，由 bootstrap 的 `gameHost`
-/// 通过 `__df.flame.getter("Flame.world")` 返回当前游戏真实 world）。
+/// 上下文注入点：JS runtime 在激活场景时把宿主传来的 `world / camera / size`
+/// 实时代理经 `bindHost(host)` 注入实例；`add / addAll / remove / removeAll /
+/// children` 直接经唯一宿主出口调用 `Game.*` 通道。
 /// 生命周期与 `FlameGame` 保持一致。
 const String kGameSceneJs = '''export class GameScene {
   constructor() {
     this.restored = false;
-    // 宿主对象集合（JS runtime 在启动脚本前通过 bindHost 注入），不进入快照。
+    // 宿主上下文（world / camera / size 的实时代理），由 JS runtime 在实例激活时
+    // 通过 bindHost 注入，不进入状态快照。
     Object.defineProperty(this, "__host", {
       value: null,
       writable: true,
@@ -85,11 +86,11 @@ const String kGameSceneJs = '''export class GameScene {
     });
   }
   bindHost(host) {
-    this.__host = host;
+    this.__host = host || {};
   }
   _requireHost() {
     if (!this.__host) {
-      throw new Error("GameScene 宿主对象尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
+      throw new Error("GameScene 宿主上下文尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
     }
     return this.__host;
   }
@@ -103,19 +104,19 @@ const String kGameSceneJs = '''export class GameScene {
     return this._requireHost().size;
   }
   get children() {
-    return this._requireHost().children;
+    return __df.flame.decode(_app_host_.invoke("Game.children", []));
   }
   add(component) {
-    this._requireHost().add(component);
+    return __df.flame.decode(_app_host_.invoke("Game.add", [component]));
   }
   addAll(components) {
-    this._requireHost().addAll(components);
+    return __df.flame.decode(_app_host_.invoke("Game.addAll", [components]));
   }
   remove(component) {
-    this._requireHost().remove(component);
+    return __df.flame.decode(_app_host_.invoke("Game.remove", [component]));
   }
   removeAll(components) {
-    this._requireHost().removeAll(components);
+    return __df.flame.decode(_app_host_.invoke("Game.removeAll", [components]));
   }
   onLoad() {}
   onMount() {}
@@ -368,7 +369,7 @@ class ModuleTranslator {
       sb.writeln("import { ${names.join(', ')} } from './$target';");
     }
     if (module == kRuntimeModule) {
-      // 运行时支撑代码（FlameProxy / df.flame / gameHost / 集合原语 /
+      // 运行时支撑代码（FlameProxy / df.flame / 宿主上下文注入 / 集合原语 /
       // _activateScene 等）随 runtime.js 一起下发，可随补丁热更新；
       // 同一 buildId 由模块注册表保证只执行一次。
       sb.writeln(runtimeSupportJs.trimRight());
@@ -791,7 +792,7 @@ class ModuleTranslator {
   }) {
     final className = node.name.lexeme;
     // 宿主对象代理类：类上的 @HostInjected('Type') → 同名 JS 类继承
-    // __df.FlameProxy，成员访问映射成 Flame.call/get/set 通道。
+    // __df.FlameProxy（继承 __df.HandleObject），成员访问经 __memberGet/Set/Call 分派到 Handle.call/get/set 通道。
     final proxyType = hostChannelOf(node, className);
     if (proxyType != null) {
       _emitProxyClass(
@@ -1092,8 +1093,9 @@ class ModuleTranslator {
 
   /// 宿主对象代理类：类照常产出同名 JS 类并 `extends __df.FlameProxy`。
   ///
-  /// - 构造函数把 Dart 构造实参打成载荷发 `Flame.create` 换回宿主句柄；
-  /// - getter / setter / 方法分别发 `Flame.get` / `Flame.set` / `Flame.call`，
+  /// - 构造函数把 Dart 构造实参打成载荷发 `Handle.create`（kind='flame'）换回宿主句柄；
+  /// - getter / setter / 方法分别经基类 `this.__memberGet/Set/Call` 分派，
+  ///   与 dynamic_flutter 的 `JsHandleObject.__memberGet/Set/Call` 同一约定；
   ///   同一句柄在宿主侧对应真实 Flame 实例（World / PositionComponent ...）；
   /// - 子类构造函数用 `__df.FlameProxy.__init` 作为隐藏令牌沿继承链传递，
   ///   最终只创建一次宿主对象；
@@ -1183,8 +1185,7 @@ class ModuleTranslator {
       if (m.isGetter) {
         sb.writeln('${_ind(ind + 1)}get $name() {');
         sb.writeln(
-          '${_ind(ind + 2)}return __df.flame.decode('
-          '_app_host_.invoke("Flame.get", { "h": this.__h, "p": ${jsonEncode(name)} }));',
+          '${_ind(ind + 2)}return this.__memberGet(${jsonEncode(name)});',
         );
         sb.writeln('${_ind(ind + 1)}}');
         continue;
@@ -1200,8 +1201,7 @@ class ModuleTranslator {
         if (pname == null) _fail(m, '代理类 setter 缺少形参名：$className.$name');
         sb.writeln('${_ind(ind + 1)}set $name($pname) {');
         sb.writeln(
-          '${_ind(ind + 2)}_app_host_.invoke("Flame.set", '
-          '{ "h": this.__h, "p": ${jsonEncode(name)}, "v": $pname });',
+          '${_ind(ind + 2)}this.__memberSet(${jsonEncode(name)}, $pname);',
         );
         sb.writeln('${_ind(ind + 1)}}');
         continue;
@@ -1212,9 +1212,7 @@ class ModuleTranslator {
         sb.writeln('${_ind(ind + 2)}$p');
       }
       sb.writeln(
-        '${_ind(ind + 2)}return __df.flame.decode('
-        '_app_host_.invoke("Flame.call", { "h": this.__h, "m": ${jsonEncode(name)}, '
-        '"a": ${spec.payload} }));',
+        '${_ind(ind + 2)}return this.__memberCall(${jsonEncode(name)}, ${spec.payload});',
       );
       sb.writeln('${_ind(ind + 1)}}');
     }

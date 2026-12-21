@@ -55,17 +55,26 @@ abstract class FlameNativeHost {
   /// 当前游戏逻辑视口尺寸 `Vector2` 的宿主句柄。
   int get flameSizeHandle;
 
-  /// 创建代理对象（按 [type] 调宿主注册的工厂），返回句柄。
-  int flameCreate(String type, Object? args);
+  // ---- 通用跨端 HandleObject 协议（未来其他对象类别复用同一套） ----
+  /// 创建某类跨端对象（[kind] + [type]），返回宿主句柄。
+  int handleCreate(String kind, String type, Object? args);
 
-  /// 调用代理对象的方法（[args] 沿用位置数组 / 具名对象 / `@args` 混合约定）。
-  Object? flameCall(int handle, String member, Object? args);
+  /// 调用句柄对应真实对象的方法（[args] 沿用位置数组 / 具名对象 / `@args` 混合约定）。
+  Object? handleCall(int handle, String member, Object? args);
 
-  /// 读取代理对象属性；对象/组件引用按 `{"$ref": type, "h": handle}` 返回。
-  Object? flameGet(int handle, String property);
+  /// 读取句柄对应真实对象的属性；对象引用按 `{"$ref": type, "h": handle}` 返回。
+  Object? handleGet(int handle, String property);
 
-  /// 写入代理对象属性。
-  void flameSet(int handle, String property, Object? value);
+  /// 写入句柄对应真实对象的属性。
+  void handleSet(int handle, String property, Object? value);
+
+  /// Flame 对象便捷入口：等价于 kind = `flame` 的通用 handle 调用。
+  int flameCreate(String type, Object? args) => handleCreate('flame', type, args);
+  Object? flameCall(int handle, String member, Object? args) =>
+      handleCall(handle, member, args);
+  Object? flameGet(int handle, String property) => handleGet(handle, property);
+  void flameSet(int handle, String property, Object? value) =>
+      handleSet(handle, property, value);
 }
 
 /// 原生能力绑定：宿主在运行期绑入 [FlameNativeHost] 实现。

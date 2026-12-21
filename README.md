@@ -3,9 +3,9 @@
 基于 [Flame](https://flame-engine.org/) 的 **游戏玩法逻辑热更新框架**（v1：JS 脚本版），设计原则沿用 [dynamic_flutter](https://github.com/JDongKhan/dynamic_flutter)：
 
 - **1:1 翻译**：玩法逻辑用普通 Dart 写，`dynamic_flame_generator` 把它一比一翻译成**同名 JS 类**（类名、字段、方法、语句原样），发布为可下载的补丁包；渲染管线、游戏循环、通用 Flame 对象访问（world / 组件 / 输入 / HUD）留在 Flutter + Flame 宿主，玩法、角色配置、外观参数与轨迹逻辑全部随补丁热更，宿主基座长期不变。
-- **模块组织与 dynamic_flutter 一致**：一个 Dart 源文件 = 一个同名 ES module（镜像目录），跨文件用 Dart 原生 `import` / `import ... as p` / `export '...';` 关联，翻译后分别对应相对路径 `import { A } from './rel.js'`、`import * as p`、`export { A } from` 桶文件；能力类按归属由补丁根 `flame.js`（Flame 对象代理）与 `runtime.js`（`GameScene` 等自定义框架类）导出。
+- **模块组织与 dynamic_flutter 一致**：一个 Dart 源文件 = 一个同名 ES module（镜像目录），跨文件用 Dart 原生 `import` / `import ... as p` / `export '...';` 关联，翻译后分别对应相对路径 `import { A } from './rel.js'`、`import * as p`、`export { A } from` 桶文件；能力类按归属由补丁根 `flame.js`（Flame 对象代理）与 `runtime.js`（可热更运行时支撑代码 + `GameScene` 等自定义框架类）导出。
 - **同一个类，两种运行方式**：通用能力（`Input` / `Hud` / `View`）、Flame 命令式对象代理（`World` / `Component` / `PositionComponent` / `ShapeComponent` / `Vector2` / `CameraComponent` / `Viewfinder` / `Viewport`）以及 `@PatchEntry` 脚本类都是普通 Dart 类——既可以在 Dart 原生侧直接运行（`DynamicFlameGame(runtime: NativeSceneRuntime(...))`，走同一套宿主能力），也可以翻译成 JS 被热更新动态加载。两者行为一致（`example/test/example_flow_test.dart` 有原生 vs JS 60 帧一致性回归）。
-- **命令式 Flame 对象映射（引擎只暴露通用对象访问）**：玩法直接操作 `world` 与组件，宿主不再内置 `kSpriteTheme` / 精灵键表。角色外观由热更脚本里的配置驱动：玩家在示例中直接使用 `SvgComponent(filename: 'player.svg', ...)`（资源由宿主启动前预加载并注册工厂），敌/弹使用 `ShapeComponent(shape: ..., color: ..., width: ..., height: ...)`（圆/圆角矩形/三角/菱形等通用绘制图元）；新增敌人/子弹类型、不同伤害、不同轨迹只需要改补丁里的配置和逻辑。JS 侧代理对象（`__df.FlameProxy` 子类）只持句柄；Dart 侧 `FlameProxyRegistry` 维护句柄 ↔ 真实 Flame 实例的双向映射，JS 的构造 / 方法 / 属性读写作为 `Flame.create/call/get/set` 操作同步回放宿主同名操作，返回值按类型还原成代理类；`flame_svg` 等外部组件包通过 `game.flameRegistry.registerType(...)` 注册工厂即可接入（核心不硬依赖）；其 JS 代理（如 `SvgComponent`）由宿主工程放在 `example/js/flame_svg.js`，构建时原样拷贝到补丁 `packages/flame_svg.js`。
+- **命令式 Flame 对象映射（引擎只暴露通用对象访问）**：玩法直接操作 `world` 与组件，宿主不再内置 `kSpriteTheme` / 精灵键表。角色外观由热更脚本里的配置驱动：玩家在示例中直接使用 `SvgComponent(filename: 'player.svg', ...)`（资源由宿主启动前预加载并注册工厂），敌/弹使用 `ShapeComponent(shape: ..., color: ..., width: ..., height: ...)`（圆/圆角矩形/三角/菱形等通用绘制图元）；新增敌人/子弹类型、不同伤害、不同轨迹只需要改补丁里的配置和逻辑。通用跨端对象关联沿用在 dynamic_flutter 的 `HandleObject / HandleRegistry / HandleKind` 设计上：任何需要两端关联的对象（内置的 Flame 对象为 `kind='flame'`，未来业务对象可注册自己的 kind）在 JS 侧继承 `__df.HandleObject`（Flame 代理为 `__df.FlameProxy` 子类），实例只持宿主句柄 `__h`，统一用 `__memberCall/__memberGet/__memberSet` 分派；Dart 侧通用 `HandleRegistry` 维护 `(kind, type, target)` ↔ 句柄双向映射，通道统一为 `Handle.create/call/get/set`，`FlameProxyRegistry extends HandleRegistry` 作为 `flame` kind 的宿主处理器（`flameCreate/flameCall/flameGet/flameSet` 保留兼容），返回值按类型还原成代理类；非 Flame 对象只需 Dart 侧 `registerHandleType(decoder)` + `HandleRegistry.registerKind(HandleKind(...))`、JS 侧继承 `__df.HandleObject` 并 `__df.handles.register(type, cls)` 即可接入。`flame_svg` 等外部组件包通过 `game.flameRegistry.registerType(...)` 注册工厂即可接入（核心不硬依赖）；其 JS 代理（如 `SvgComponent`）由宿主工程放在 `example/js/flame_svg.js`，构建时原样拷贝到补丁 `packages/flame_svg.js`。
 - **只有 3 个注解**，命名与 dynamic_flutter 完全一致：`@PatchEntry([name])`、`@PatchIgnore()`、`@HostInjected([name])`（类 = 对象代理类，实例 getter = `GameScene.world`，方法/函数 = 宿主通道）。
 - **热更新**：拉取并校验新补丁（协议版本 + sha256）→ 取旧脚本字段快照 → 新脚本回填快照、`restored = true` 并调用 `onLoad()` / `onMount()` → 成功才切换（失败保持旧版本继续运行）→ 脚本创建的 Flame 组件以 `$ref` 句柄保留，已有敌人的血量/位置和角色进度全部保留，伤害/轨迹/配置从新补丁配置读取。
 
@@ -16,9 +16,9 @@
 | 路径 | 作用 |
 | --- | --- |
 | `packages/dynamic_flame_annotations` | 3 个注解：`@PatchEntry([name])`、`@PatchIgnore()`、`@HostInjected([name])` |
-| `packages/dynamic_flame_script` | 双用脚本 API（原生可执行 + 可翻译）：`GameScene`、`Input`、`Hud`、`View`，以及宿主能力绑定 `FlameNative` / `FlameNativeHost`；`flame.dart` 提供 Flame 命令式对象代理（`World` / `Component` / `PositionComponent` / `ShapeComponent` / `Vector2` / `CameraComponent` / `Viewfinder` / `Viewport`，三方的 `SvgComponent` 由 `example/js/flame_svg.js` 提供）；`GameScene` 同时暴露 `FlameGame` 常用能力（`world` / `camera` / `size` / `add` / `addAll` / `remove` / `removeAll` / `children`）；旧 `Stage` 仅保留兼容 |
+| `packages/dynamic_flame_script` | 双用脚本 API（原生可执行 + 可翻译）：`GameScene`、`Input`、`Hud`、`View`，以及通用跨端对象基类 `HandleObject`（类型解码 `registerHandleType/decodeHandleValue`）、宿主能力绑定 `FlameNative` / `FlameNativeHost`（含通用 `handleCreate/handleCall/handleGet/handleSet`）；`flame.dart` 提供 Flame 命令式对象代理（`World` / `Component` / `PositionComponent` / `ShapeComponent` / `Vector2` / `CameraComponent` / `Viewfinder` / `Viewport`，三方的 `SvgComponent` 由 `example/js/flame_svg.js` 提供）；`GameScene` 同时暴露 `FlameGame` 常用能力（`world` / `camera` / `size` / `add` / `addAll` / `remove` / `removeAll` / `children`）；旧 `Stage` 仅保留兼容 |
 | `packages/dynamic_flame_generator` | 构建期：Dart→JS 模块化翻译器（一源文件一 ES module）+ 补丁构建 CLI（`bin/build_patch.dart`）；产物目录与 zip 打包，`--js` 把宿主 `js/**.js` 原样拷贝为 `packages/**.js` |
-| `packages/dynamic_flame` | 运行时：`DynamicFlameGame` Flame 宿主外壳 + 抽象运行时生命周期 `DynamicFlameRuntime`（`ScriptPatchRuntime` JS 热更 / `NativeSceneRuntime` Dart 原生）；补丁清单（协议 1.1，`modules[]`）/校验、ES module 加载器 `ScriptModuleLoader`、JS 引擎与会话、宿主方法桥 `HostBridge`、Flame 能力通道与对象代理注册表 `FlameProxyRegistry`、`NativeSceneRunner`、`DynamicFlameView` |
+| `packages/dynamic_flame` | 运行时：`DynamicFlameGame` Flame 宿主外壳 + 抽象运行时生命周期 `DynamicFlameRuntime`（`ScriptPatchRuntime` JS 热更 / `NativeSceneRuntime` Dart 原生）；补丁清单（协议 1.1，`modules[]`）/校验、ES module 加载器 `ScriptModuleLoader`、JS 稳定核心 bootstrap（只保留 `_app_host_` / `_module` 注册表与共享 `_state`）、JS 引擎与会话、宿主方法桥 `HostBridge`、通用对象注册表 `HandleRegistry / HandleKind / HandleEntry` 与能力通道 `registerHandleChannels`（`Handle.*` + `Game.*`）、Flame 对象代理注册表 `FlameProxyRegistry extends HandleRegistry`、`NativeSceneRunner`、`DynamicFlameView`；`ScriptPatchRuntime` 启动先轻量检查更新（无更新直接用本地缓存启动、有更新才下载整包、检查异常跳过并提示）、运行期轮询与本地缓存回退 |
 | `example` | 示例游戏：Flame 射击游戏（480×800 逻辑视口，形状组件 + `SvgComponent` 玩家）；外观/伤害/血量/轨迹全部在 `lib/scripts/model/config.dart` 配置并随补丁热更；`example/js/flame_svg.js` 为宿主维护的三方库 JS；`example/lib` 对应唯一的 `example/patch/` 目录并打成 `example/patch.zip`；本地 Dart 补丁服务 `example/tool/patch_server.dart`（默认 8765 端口）下发 zip，App 默认轮询拉取热更并带本地缓存离线回退；仓库根 `run_demo.sh` 一键跑完整流程 |
 | `docs/architecture.md` | 架构设计、补丁格式、热切换算法、宿主通道与能力清单、已知限制 |
 | `docs/dart2js-rules.md` | Dart 子集 → JS 翻译规则手册（唯一语法真相）+ 状态快照契约 |
@@ -47,7 +47,10 @@ cd example && flutter run -d macos
 #    可用 DF_PORT=8766 ./run_demo.sh 换端口（脚本会先结束该端口占用进程再启动服务）
 ```
 
-启动成功一次后，App 会把当前有效补丁写入 ApplicationSupport 下的 `dynamic_flame_patch_cache/latest_patch.zip`；之后即使补丁服务未启动/断网，再次运行 `cd example && flutter run -d macos` 也会自动回退本地缓存启动（状态栏显示「本地缓存」），服务恢复并发布新 `buildId` 后仍会热切换并覆盖缓存。
+启动流程是「启动检查更新」：App 先把当前有效补丁原子写入 ApplicationSupport 下的 `dynamic_flame_patch_cache/latest_patch.zip`；下次启动时先读本地缓存并只轻量请求与 zip 同目录的 `manifest.json`（不下载整包资源）：
+- `buildId` 一致（无更新）：跳过资源下载，直接用本地缓存启动；
+- 有新版本或首次启动：才下载 `patch.zip`、校验并切换到新版本，成功后覆盖缓存；
+- 检查更新异常（断网/服务未启动/HTTP 错误等）：跳过更新并提示「检查更新异常（已跳过更新）」，有本地缓存则继续用缓存启动，不显示红色错误；服务恢复后热切换并刷新缓存。
 
 热更新演示（通过接口下发 zip）：
 
@@ -160,7 +163,7 @@ class GameConfig {
 
 热切换后已有敌人/子弹保留同一真实 Flame 组件句柄，但伤害、血量规则与轨迹参数从新补丁的 `GameConfig` 读取（示例 v2 新增 `plasma` 弹种、`fast` 菱形敌人与 `zigzag` 轨迹，`kSpriteTheme` 已移除）。
 
-- **JS 侧**：生成器把 `@HostInjected` 代理类翻译成 `class PositionComponent extends Component`（继承链末端是 `__df.FlameProxy`，`World` 也继承 `Component` 对齐 Flame）；JS 版 `GameScene` 是手写基线类（不翻译 Dart `GameScene` 源码）；JS runtime 在激活脚本时调用 `inst.bindHost(gameHost)` 注入宿主对象集合：`world` / `camera` / `size` 分别走 `Flame.world` / `Flame.camera` / `Flame.size` 宿主通道，`add` / `addAll` / `remove` / `removeAll` / `children` 走 `Game.*` 通道并落到真实 `DynamicFlameGame`。脚本里仍是 `world.add(...)` / `camera.viewfinder.zoom = ...` / `size.x` / `add(p)`，翻译成 `this.world.add(...)` / `this.camera.viewfinder.zoom = ...` / `this.size.x` / `this.add(p)`。Dart 原生侧由 `NativeSceneRuntime` / `NativeSceneRunner` 在启动前调用 `GameScene.bindGame(world: ..., camera: ..., size: ...)`，把 `DynamicFlameGame` 的对象代理直接注入原生脚本，无需走宿主通道。所有成员访问通过唯一宿主出口发 `Flame.create/call/get/set`，宿主在真实 `World` / `PositionComponent` 上执行同名操作。对象引用以 `{"$ref": type, "h": handle}` 往返，`wrap` 用 `Object.create(proto)` 包装已有句柄，快照热切时 `decode` 自动还原成新版本的代理类。
+- **JS 侧**：生成器把 `@HostInjected` 代理类翻译成 `class PositionComponent extends Component`（继承链末端是 `__df.HandleObject`（Flame 对象经 `kind='flame'` 的 `__df.FlameProxy` 接入，`World` 也继承 `Component` 对齐 Flame）；JS 版 `GameScene` 是手写基线类（不翻译 Dart `GameScene` 源码）。`ScriptPatchRuntime` 激活场景时把宿主上下文一次性传给 JS runtime（`world` / `camera` / `size` 是指向真实 Flame 对象的 `{"$ref": type, "h": handle}` 引用），`_activateScene` 调 `inst.bindHost(host)` 注入实例；`host.world/camera/size` 按需解码为实时代理并缓存，后续属性读写仍经 `Handle.get/set` 落到活对象（不是数值快照，数据始终实时）；`children` / `add` / `addAll` / `remove` / `removeAll` 由 JS 版 `GameScene` 直接经唯一宿主出口 `_app_host_.invoke("Game.*")` 调用宿主，落到真实 `DynamicFlameGame`。脚本里仍是 `world.add(...)` / `camera.viewfinder.zoom = ...` / `size.x` / `add(p)`，翻译成 `this.world.add(...)` / `this.camera.viewfinder.zoom = ...` / `this.size.x` / `this.add(p)`。Dart 原生侧由 `NativeSceneRuntime` / `NativeSceneRunner` 在启动前调用 `GameScene.bindGame(world: ..., camera: ..., size: ...)`，把 `DynamicFlameGame` 的对象代理直接注入原生脚本，无需走宿主通道。代理对象的所有成员访问经基类 `__memberCall/__memberGet/__memberSet`（与 dynamic_flutter `JsHandleObject` 同约定）通过唯一宿主出口发 `Handle.create/call/get/set`，宿主 `HandleRegistry` 按 kind 分派并在真实 `World` / `PositionComponent` 上执行同名操作。对象引用以 `{"$ref": type, "h": handle}` 往返，`wrap` 用 `Object.create(proto)` 包装已有句柄，快照热切时 `decode` 自动还原成新版本的代理类。
 - **宿主接入 `flame_svg`**（核心不依赖 `flame_svg`，异步资源先预加载）：
 
 ```dart
@@ -218,7 +221,7 @@ dart run packages/dynamic_flame_generator/bin/build_patch.dart \
 <out>/
   manifest.json          # protocol 1.1：scripts[] 入口表 + modules[] 全量模块表（path / sha256 / size）
   flame.js               # Flame 框架对象代理（World / Component / PositionComponent / ShapeComponent 等）
-  runtime.js             # 自定义框架类（GameScene / Input / Hud / View / Stage）
+  runtime.js             # 可热更运行时支撑（HandleObject / FlameProxy / df.handles / df.flame / 宿主上下文注入 / _activateScene 等）+ 自定义框架类（GameScene / Input / Hud / View / Stage）
   <入口>.js              # 源文件相对路径镜像（.dart → .js），如 shooter_scene.js、scenes/main_scene.js
   <依赖>/<文件>.js       # 入口 import/export 可达的其它源文件，如 model/entities.js
   packages/flame_svg.js  # 宿主 example/js/*.js 原样拷贝（三方库 JS，见下节）
@@ -233,7 +236,7 @@ dart run packages/dynamic_flame_generator/bin/build_patch.dart \
 
 ### 三方库 JS（宿主维护，如 `flame_svg`）
 
-生成器把补丁根拆成两个模块：`runtime.js` 只放自定义框架类（`GameScene / Input / Hud / View / Stage`，其中 `GameScene` 是手写基线类），`flame.js` 只放 Flame 框架相关的对象代理类（`World / Component / PositionComponent / ShapeComponent / Vector2 / CameraComponent / Viewfinder / Viewport` 等），两者互不 import。像 `SvgComponent` 这种三方能力，JS 类由宿主工程放在 `example/js/` 下维护，和 dynamic_flutter 的约定一致：
+生成器把补丁根拆成两个模块：`runtime.js` 顶部是可随补丁热更新的运行时支撑代码（`HandleObject` / `FlameProxy` / `df.handles` / `df.flame` / 宿主上下文注入 / 集合原语 / `_activateScene` / `tick` / `snapshot` / `stop`，来自 `dynamic_flame_script` 的 `runtimeSupportJs`），后面是自定义框架类（`GameScene / Input / Hud / View / Stage`，其中 `GameScene` 是手写基线类）；`flame.js` 只放 Flame 框架相关的对象代理类（`World / Component / PositionComponent / ShapeComponent / Vector2 / CameraComponent / Viewfinder / Viewport` 等），两者互不 import。Dart 侧内嵌 JS 只保留稳定核心（`_app_host_`、`_module/_isModuleReady/_onImportReady/_flushImportFixups`、共享 `_state.scene`）；`runtime.js` 先于入口与 `flame.js` 加载，同一 `buildId` 由模块注册表保证只执行一次（防重），新 `buildId` 可整体升级运行时实现，且共享 `_state.scene` 与代理类表保证加载失败时旧版本继续运行。像 `SvgComponent` 这种三方能力，JS 类由宿主工程放在 `example/js/` 下维护，和 dynamic_flutter 的约定一致：
 
 ```text
 example/js/flame_svg.js
@@ -282,11 +285,17 @@ final game = DynamicFlameGame(
 DynamicFlameView(game: game)            // GameWidget + HUD + 键盘/指针输入采集
 ```
 
-`HttpZipPatchSource` 每次 `loadManifest()` 都重新下载并解包 zip（带大小上限、路径穿越校验、10s 超时，失败统一抛 `PatchFormatException`），解出的模块供本次 `loadModule()` 读取，因此服务端替换 zip 后轮询即可发现新 `buildId`。本地调试服务 `example/tool/patch_server.dart` 提供 `GET/HEAD /patch/dynamic_flame_example.zip`（及 `/patch.zip` 别名）、`/patch/<相对路径>` 松散文件与 `/` 调试首页。
+`HttpZipPatchSource` 的 `loadManifest()` 会下载并解包整包 zip（带大小上限、路径穿越校验、10s 超时，失败统一抛 `PatchFormatException`），解出的模块供本次 `loadModule()` 读取；同时实现 `PatchUpdateChecker`：启动/轮询的轻量检查优先 `GET` 与 zip 同目录的 `manifest.json`（如 `/patch/dynamic_flame_example.zip` → `/patch/manifest.json`），只比较 `buildId`，不下载整包资源；服务端只提供 zip 时会自动回退下载整包检查。本地调试服务 `example/tool/patch_server.dart` 提供 `GET/HEAD /patch/dynamic_flame_example.zip`（及 `/patch.zip` 别名）、`/patch/<相对路径>` 松散文件与 `/` 调试首页。
 
-**本地缓存与离线启动**：传入 `cache: LocalPatchCache(dir)` 后，首次在线加载成功以及之后每次热更成功都会把当前有效补丁（`manifest.json` + 全部模块）原子写入 `<dir>/latest_patch.zip`。下次启动若远程拉取失败或清单不存在，会自动回退加载本地缓存并重新校验 sha256/大小；状态栏显示「本地缓存」，且不展示红色错误。缓存运行期间轮询网络失败保持静默，服务恢复并发布新 `buildId` 后会正常热切换、清除缓存标记并覆盖缓存。示例 App 已默认接入 `path_provider` 的 ApplicationSupport 目录（`dynamic_flame_patch_cache`）；测试注入补丁源时不启用缓存。
+**启动检查更新与本地缓存**：传入 `cache: LocalPatchCache(dir)` 后，每次生效的补丁（`manifest.json` + 全部模块）都会原子写入 `<dir>/latest_patch.zip`。启动时 `ensureInitialPatchLoaded()`（同一时刻重复调用共享同一 Future，防重）：
+1. 读取本地缓存并轻量检查远程清单（`PatchManager.fetchManifest()`，只读 manifest）；
+2. 远程 `buildId` 与缓存一致：跳过资源下载，直接用缓存启动（`usingCache=false`，状态不标异常）；
+3. 有新版本或首次启动：`fetchCurrent()` 下载整包并校验、应用、写入缓存（下载/校验失败但已有缓存时也会跳过更新并用缓存启动并提示检查更新异常）；
+4. 检查更新异常（网络错误/协议不兼容/清单缺失等）：跳过更新，状态栏提示「检查更新异常（已跳过更新）」，有缓存则置 `usingCache=true`、显示「本地缓存」且不设置 `lastError`，游戏正常启动；没有缓存才上报错误。
 
-也可以手动触发：`await runtime.checkForPatch()`（拉清单、校验、有变化则热切换并返回是否切换）；或 `runtime.applyPatch(resolvedPatch)`。
+运行期轮询 `checkForPatch()` 同样先轻量读清单：`buildId` 相同直接跳过（不下载资源），不同才拉取整包并热切换；缓存运行期间离线失败保持静默，服务恢复且 `buildId` 相同则清除缓存标记，发布新版本则热切换并覆盖缓存。示例 App 已默认接入 `path_provider` 的 ApplicationSupport 目录（`dynamic_flame_patch_cache`）；测试注入补丁源时不启用缓存。
+
+也可以手动触发：`await runtime.checkForPatch()`（轻量检查清单、有变化才下载校验并热切换）；或 `runtime.applyPatch(resolvedPatch)`。
 
 **Dart 场景入口**：切换成 `NativeSceneRuntime` 即可直接运行同一个 `GameScene` 实现（它同样可以使用 `world` / `PositionComponent` 等代理对象，且与 JS 翻译版共用宿主映射）。示例 `example/lib/main.dart` 右上角提供「JS 热更 / 原生 Dart」切换入口，切换时先卸载旧 `GameWidget` 释放旧运行时，再创建新游戏。
 
@@ -301,7 +310,7 @@ final game = DynamicFlameGame(
 ## 测试
 
 ```bash
-# 运行时（55 项：清单 1.1 校验 / ES module 加载器 / HostBridge / 双用能力类 / JS 会话 / Flame 对象代理与 Dart 场景入口 / 热切换 / 本地缓存离线回退 / 输入 / 焦点 / GameScene 的 camera、size、add/remove/children 通道与代理)
+# 运行时（61 项：清单 1.1 校验 / ES module 加载器与 runtime.js 先加载/防重 / HostBridge / 双用能力类 / JS 会话 / Flame 对象代理与 Dart 场景入口 / 热切换（含新版 runtime.js 加载失败旧版继续运行）/ 启动检查更新（无更新跳过下载 / 有更新覆盖 / 检查异常提示 / 并发防重）/ 轻量 manifest 检查与回退 / 本地缓存离线回退 / 输入 / 焦点 / GameScene 的 camera、size、add/remove/children 通道与代理)
 flutter test packages/dynamic_flame/test
 
 # 生成器（21 项：1:1 翻译、模块拆分与 import/export、@HostInjected 改写、代理类生成、具名参数、补丁产物、错误定位）
@@ -316,5 +325,5 @@ cd example && flutter test
 - **单 JS 引擎**：`flutter_js` 的 JavaScriptCore 实现把 `sendMessage` 回调指针存在**静态字段**上，多个 runtime 并存时后创建的会覆盖前一个。因此 `DynamicFlameGame` 全生命周期只持有一个 `ScriptEngine`，热切换在同一引擎内以「暂存注册 → 原子替换场景」完成；同一进程不要同时运行多个 `DynamicFlameGame` 实例（测试/多场景需串行创建与释放）。
 - **v1 翻译子集**：只支持 `docs/dart2js-rules.md` 列出的 Dart 子集，遇到不支持的语法/导入会带源码位置报错，绝不静默降级。
 - **模块语义取舍**：跨模块顶层变量按值导入（非 live binding，需共享可变状态请用类静态字段）；循环 import 靠占位 + 成功后回填支持，但模块顶层初始化期不能使用循环依赖导出（方法调用期可用，加载时会打印警告）；`export * from`、`export default`、多行 import/export、动态 `import()` 不支持（报错）。模块命名空间按 `buildId` 常驻 JS 引擎，旧版本模块在引擎生命周期内不主动回收。
-- **渲染 / 代理范围**：新玩法通过 `ShapeComponent` 使用通用绘制图元（`circle / rect / triangle / diamond`，`shape/color/alpha/width/height` 均由热更配置传入），不再需要宿主 `kSpriteTheme`；Flame 对象代理内置 `World` / `Component` / `PositionComponent` / `ShapeComponent`（`SvgComponent` 等三方组件由宿主 `js/*.js` 提供），覆盖 `world.add/remove/children`、几何属性、`moveTo/resize/setAngle`、优先级与 `removeFromParent`。旧 `Stage / EntityStore / SpriteStyle` 仅保留兼容入口。图片 / SVG 等外部组件包由宿主通过 `FlameProxyRegistry.registerType` 注册工厂；工厂是同步的，异步资源（如 `Svg.load`）需在启动场景前预加载并传入工厂闭包。
+- **渲染 / 代理范围**：新玩法通过 `ShapeComponent` 使用通用绘制图元（`circle / rect / triangle / diamond`，`shape/color/alpha/width/height` 均由热更配置传入），不再需要宿主 `kSpriteTheme`；Flame 对象代理内置 `World` / `Component` / `PositionComponent` / `ShapeComponent`（`SvgComponent` 等三方组件由宿主 `js/*.js` 提供），覆盖 `world.add/remove/children`、几何属性、`moveTo/resize/setAngle`、优先级与 `removeFromParent`。旧 `Stage / EntityStore / SpriteStyle` 仅保留兼容入口。未来其他需要 JS↔Dart 双向关联的业务对象可直接复用通用 `__df.HandleObject` + `HandleRegistry.registerKind`（无需侵入句柄协议）。图片 / SVG 等外部组件包由宿主通过 `FlameProxyRegistry.registerType` 注册工厂；工厂是同步的，异步资源（如 `Svg.load`）需在启动场景前预加载并传入工厂闭包。
 - **大整数**：JS number 是 IEEE-754 double，超过 2^53 的整数字面量/运算会丢精度（详见 `docs/dart2js-rules.md`）。

@@ -1,10 +1,9 @@
-import 'dart:collection';
 import 'dart:ui';
 
-import 'package:dynamic_flame_script/flame.dart' as script;
 import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
 
+import '../handle/handle_registry.dart';
 import '../script/host_bridge.dart';
 
 /// 宿主侧 Flame 代理对象工厂：把 JS / Dart 代理类的构造参数变成真实 Flame 对象。
@@ -62,20 +61,13 @@ class FlameProxyArgs {
   }
 }
 
-class _FlameProxyEntry {
-  _FlameProxyEntry({required this.handle, required this.type, required this.target});
-
-  final int handle;
-  final String type;
-  final Object target;
-}
 
 /// 宿主侧 Flame 对象映射表：句柄 ↔ 真实 Flame 实例（World / Component ...）。
 ///
 /// JS 侧代理对象（`__df.FlameProxy` 子类）与 Dart 侧代理类（`World` /
 /// `PositionComponent` 等）都只持有一个整型句柄；所有成员访问都落到这里，
 /// 由宿主在真实实例上执行同名方法/属性读取。
-class FlameProxyRegistry {
+class FlameProxyRegistry extends HandleRegistry {
   FlameProxyRegistry({
     required World world,
     required ErrorSink onError,
@@ -83,6 +75,13 @@ class FlameProxyRegistry {
     Component? game,
     Vector2? size,
   }) : _onError = onError {
+    registerKind(HandleKind(
+      kind: 'flame',
+      create: _createFlame,
+      call: _callFlame,
+      get: _getFlame,
+      set: _setFlame,
+    ));
     final cameraComp = camera ??
         CameraComponent.withFixedResolution(
           width: size?.x ?? 480,
@@ -90,12 +89,12 @@ class FlameProxyRegistry {
         );
     final gameRoot = game ?? Component();
     final gameSize = size ?? cameraComp.viewport.virtualSize;
-    _worldEntry = _register('World', world);
-    _gameEntry = _register('Game', gameRoot);
-    _cameraEntry = _register('CameraComponent', cameraComp);
-    _sizeEntry = _register('Vector2', gameSize);
-    _register('Viewfinder', cameraComp.viewfinder);
-    _register('Viewport', cameraComp.viewport);
+    _worldEntry = _registerFlame('World', world);
+    _gameEntry = _registerFlame('Game', gameRoot);
+    _cameraEntry = _registerFlame('CameraComponent', cameraComp);
+    _sizeEntry = _registerFlame('Vector2', gameSize);
+    _registerFlame('Viewfinder', cameraComp.viewfinder);
+    _registerFlame('Viewport', cameraComp.viewport);
     registerType('Vector2', (args) {
       return Vector2(
         args.number('x', at: 0),
@@ -142,13 +141,10 @@ class FlameProxyRegistry {
 
   final ErrorSink _onError;
   final Map<String, FlameProxyFactory> _factories = {};
-  final Map<int, _FlameProxyEntry> _entries = {};
-  final HashMap<Object, _FlameProxyEntry> _byTarget = HashMap.identity();
-  late final _FlameProxyEntry _worldEntry;
-  late final _FlameProxyEntry _gameEntry;
-  late final _FlameProxyEntry _cameraEntry;
-  late final _FlameProxyEntry _sizeEntry;
-  int _nextHandle = 1;
+  late final HandleEntry _worldEntry;
+  late final HandleEntry _gameEntry;
+  late final HandleEntry _cameraEntry;
+  late final HandleEntry _sizeEntry;
 
   int get worldHandle => _worldEntry.handle;
 
@@ -162,7 +158,7 @@ class FlameProxyRegistry {
   int get sizeHandle => _sizeEntry.handle;
 
   /// `World` 引用（`{"$ref": "World", "h": 1}`），供 `Flame.world` 通道返回。
-  Map<String, Object?> get worldRef => _refMap(_worldEntry);
+  Map<String, Object?> get worldRef => refMap(_worldEntry);
 
   /// 注册/覆盖一个代理类型工厂。例如宿主接入 `flame_svg` 时：
   /// `flameRegistry.registerType('SvgComponent', (args) => SvgComponent(...));`
@@ -172,8 +168,12 @@ class FlameProxyRegistry {
 
   bool hasType(String type) => _factories.containsKey(type);
 
-  /// 创建代理对象并分配句柄；[payload] 与宿主调用载荷同一约定。
-  int create(String type, Object? payload) {
+  /// 创建 Flame 代理对象并分配句柄；[payload] 与宿主调用载荷同一约定。
+  /// 等价于通用协议 `Handle.create(kind: "flame", type, args)`。
+  int create(String type, Object? payload) =>
+      createHandle('flame', type, payload) as int;
+
+  Object _createFlame(String type, Object? payload) {
     final factory = _factories[type];
     if (factory == null) {
       throw StateError(
@@ -186,12 +186,14 @@ class FlameProxyRegistry {
     if (target == null) {
       throw StateError('Flame 代理工厂 "$type" 返回了 null');
     }
-    return _register(type, target).handle;
+    return target;
   }
 
-  /// 在真实对象上调用同名方法。
-  Object? call(int handle, String member, Object? payload) {
-    final entry = _require(handle, member);
+  /// 在真实对象上调用同名方法（等价于通用协议 `Handle.call`）。
+  Object? call(int handle, String member, Object? payload) =>
+      callHandle(handle, member, payload);
+
+  Object? _callFlame(HandleEntry entry, String member, Object? payload) {
     final target = entry.target;
     final args = _argsOf(payload);
     final pos = args.positional;
@@ -235,7 +237,7 @@ class FlameProxyRegistry {
           target.setZero();
           return null;
         case 'clone':
-          return _refMap(_register('Vector2', target.clone()));
+          return refMap(_registerFlame('Vector2', target.clone()));
         case 'add':
           final other = pos.isNotEmpty ? pos[0] : named['other'];
           if (other is! Vector2) {
@@ -252,7 +254,7 @@ class FlameProxyRegistry {
           return null;
         case 'scaled':
           final factor = _doubleArg(pos, named, 0, 'factor');
-          return _refMap(_register('Vector2', target.scaled(factor)));
+          return refMap(_registerFlame('Vector2', target.scaled(factor)));
       }
       _unknown(entry, '方法', member);
     }
@@ -293,9 +295,9 @@ class FlameProxyRegistry {
     if (target is Viewfinder) {
       switch (member) {
         case 'globalToLocal':
-          return _refMap(_register('Vector2', target.globalToLocal(_vectorArg(pos, named, 0, 'point'))));
+          return refMap(_registerFlame('Vector2', target.globalToLocal(_vectorArg(pos, named, 0, 'point'))));
         case 'localToGlobal':
-          return _refMap(_register('Vector2', target.localToGlobal(_vectorArg(pos, named, 0, 'point'))));
+          return refMap(_registerFlame('Vector2', target.localToGlobal(_vectorArg(pos, named, 0, 'point'))));
       }
       _unknown(entry, '方法', member);
     }
@@ -303,9 +305,9 @@ class FlameProxyRegistry {
     if (target is Viewport) {
       switch (member) {
         case 'globalToLocal':
-          return _refMap(_register('Vector2', target.globalToLocal(_vectorArg(pos, named, 0, 'point'))));
+          return refMap(_registerFlame('Vector2', target.globalToLocal(_vectorArg(pos, named, 0, 'point'))));
         case 'localToGlobal':
-          return _refMap(_register('Vector2', target.localToGlobal(_vectorArg(pos, named, 0, 'point'))));
+          return refMap(_registerFlame('Vector2', target.localToGlobal(_vectorArg(pos, named, 0, 'point'))));
       }
       _unknown(entry, '方法', member);
     }
@@ -366,17 +368,18 @@ class FlameProxyRegistry {
     _unknown(entry, '方法', member);
   }
 
-  /// 读取真实对象属性（对象引用编码回 `$ref` 结构）。
-  Object? get(int handle, String property) {
-    final entry = _require(handle, property);
+  /// 读取真实对象属性（对象引用编码回 `$ref` 结构；等价于 `Handle.get`）。
+  Object? get(int handle, String property) => getHandle(handle, property);
+
+  Object? _getFlame(HandleEntry entry, String property) {
     final target = entry.target;
 
     if (target is World) {
       if (property == 'children') {
         final out = <Object?>[];
         for (final child in target.children) {
-          final childEntry = _byTarget[child] ?? _register(_guessType(child), child);
-          out.add(_refMap(childEntry));
+          final childEntry = _registerFlame(_guessType(child), child);
+          out.add(refMap(childEntry));
         }
         return out;
       }
@@ -399,26 +402,26 @@ class FlameProxyRegistry {
     if (target is CameraComponent) {
       switch (property) {
         case 'viewfinder':
-          return _refMap(_register('Viewfinder', target.viewfinder));
+          return refMap(_registerFlame('Viewfinder', target.viewfinder));
         case 'viewport':
-          return _refMap(_register('Viewport', target.viewport));
+          return refMap(_registerFlame('Viewport', target.viewport));
         case 'world':
           final w = target.world;
-          return w == null ? null : _refMap(_register('World', w));
+          return w == null ? null : refMap(_registerFlame('World', w));
       }
     }
 
     if (target is Viewfinder) {
       switch (property) {
         case 'position':
-          return _refMap(_register('Vector2', target.position));
+          return refMap(_registerFlame('Vector2', target.position));
         case 'zoom':
           return target.zoom;
         case 'angle':
           return target.angle;
         case 'visibleGameSize':
           final v = target.visibleGameSize;
-          return v == null ? null : _refMap(_register('Vector2', v));
+          return v == null ? null : refMap(_registerFlame('Vector2', v));
       }
       _unknown(entry, '属性', property);
     }
@@ -426,11 +429,11 @@ class FlameProxyRegistry {
     if (target is Viewport) {
       switch (property) {
         case 'size':
-          return _refMap(_register('Vector2', target.size));
+          return refMap(_registerFlame('Vector2', target.size));
         case 'virtualSize':
-          return _refMap(_register('Vector2', target.virtualSize));
+          return refMap(_registerFlame('Vector2', target.virtualSize));
         case 'position':
-          return _refMap(_register('Vector2', target.position));
+          return refMap(_registerFlame('Vector2', target.position));
       }
       _unknown(entry, '属性', property);
     }
@@ -482,11 +485,13 @@ class FlameProxyRegistry {
     _unknown(entry, '属性', property);
   }
 
-  /// 写入真实对象属性。
-  void set(int handle, String property, Object? value) {
-    final entry = _require(handle, property);
+  /// 写入真实对象属性（等价于通用协议 `Handle.set`）。
+  void set(int handle, String property, Object? value) =>
+      setHandle(handle, property, value);
+
+  void _setFlame(HandleEntry entry, String property, Object? value) {
     final target = entry.target;
-    final decoded = _decodeArg(value);
+    final decoded = value;
 
     if (target is Vector2) {
       if (property == 'x') {
@@ -594,31 +599,8 @@ class FlameProxyRegistry {
   // 句柄 / 编码 / 解码
   // ---------------------------------------------------------------------------
 
-  _FlameProxyEntry _register(String type, Object target) {
-    final existing = _byTarget[target];
-    if (existing != null && existing.type == type) return existing;
-    final entry = _FlameProxyEntry(
-      handle: _nextHandle++,
-      type: type,
-      target: target,
-    );
-    _entries[entry.handle] = entry;
-    _byTarget[target] = entry;
-    return entry;
-  }
-
-  _FlameProxyEntry _require(int handle, String op) {
-    final entry = _entries[handle];
-    if (entry == null) {
-      throw StateError('未知的 Flame 对象句柄: $handle（操作 $op）');
-    }
-    return entry;
-  }
-
-  Map<String, Object?> _refMap(_FlameProxyEntry entry) => {
-        r'$ref': entry.type,
-        'h': entry.handle,
-      };
+  HandleEntry _registerFlame(String type, Object target) =>
+      registerHandle(kind: 'flame', type: type, target: target);
 
   String _guessType(Component component) {
     if (component is World) return 'World';
@@ -629,17 +611,16 @@ class FlameProxyRegistry {
   }
 
   FlameProxyArgs _argsOf(Object? payload) {
-    final decoded = _decodeArg(payload);
-    if (decoded == null) {
+    if (payload == null) {
       return FlameProxyArgs(positional: const [], named: const {});
     }
-    if (decoded is List) {
-      return FlameProxyArgs(positional: List<Object?>.of(decoded), named: const {});
+    if (payload is List) {
+      return FlameProxyArgs(positional: List<Object?>.of(payload), named: const {});
     }
-    if (decoded is Map) {
+    if (payload is Map) {
       final positional = <Object?>[];
       final named = <String, Object?>{};
-      decoded.forEach((key, value) {
+      payload.forEach((key, value) {
         if (key == kHostPositionalArgsKey) {
           if (value is! List) {
             throw FormatException('"$kHostPositionalArgsKey" 必须是位置实参数组，实际: $value');
@@ -653,32 +634,7 @@ class FlameProxyRegistry {
       });
       return FlameProxyArgs(positional: positional, named: named);
     }
-    throw FormatException('Flame 代理载荷只能是数组或对象，实际: ${decoded.runtimeType}');
-  }
-
-  /// Dart 代理对象 / `$ref` Map / 嵌套集合 → 真实 Flame 对象 / 普通数据。
-  Object? _decodeArg(Object? value) {
-    if (value is script.FlameObject) {
-      final entry = _entries[value.handle];
-      if (entry == null) {
-        throw StateError('未知的 Flame 对象句柄: ${value.handle}');
-      }
-      return entry.target;
-    }
-    if (value is List) return value.map(_decodeArg).toList();
-    if (value is Map) {
-      final ref = value[r'$ref'];
-      final handle = value['h'];
-      if (ref is String && handle is num) {
-        final entry = _entries[handle.toInt()];
-        if (entry == null) {
-          throw StateError('未知的 Flame 对象句柄: $handle');
-        }
-        return entry.target;
-      }
-      return value.map((k, v) => MapEntry(k, _decodeArg(v)));
-    }
-    return value;
+    throw FormatException('Flame 代理载荷只能是数组或对象，实际: ${payload.runtimeType}');
   }
 
   Component _componentArg(
@@ -723,8 +679,8 @@ class FlameProxyRegistry {
   List<Object?> _componentRefs(Iterable<Component> children) {
     final out = <Object?>[];
     for (final child in children) {
-      final entry = _byTarget[child] ?? _register(_guessType(child), child);
-      out.add(_refMap(entry));
+      final entry = _registerFlame(_guessType(child), child);
+      out.add(refMap(entry));
     }
     return out;
   }
@@ -756,7 +712,7 @@ class FlameProxyRegistry {
     throw StateError('Flame 代理参数 "$name" 需要数字，实际: $value');
   }
 
-  Never _unknown(_FlameProxyEntry entry, String kind, String name) {
+  Never _unknown(HandleEntry entry, String kind, String name) {
     final message = '不支持的 Flame 对象$kind: ${entry.type}.$name';
     _onError(message);
     throw StateError(message);

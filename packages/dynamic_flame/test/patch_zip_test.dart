@@ -117,4 +117,72 @@ void main() {
       throwsA(isA<PatchFormatException>().having((e) => e.message, 'message', contains('HTTP 404'))),
     );
   });
+
+  test('HttpZipPatchSource: 轻量检查只读同目录 manifest.json，不下载 zip；fetchCurrent 才拉整包',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    const js = 'export class Scene { run() { return 1; } }';
+    final zipBytes = _patchZip(buildId: 'build_1', js: js);
+    final manifestText = jsonEncode(_manifest(buildId: 'build_1', js: js));
+    var manifestRequests = 0;
+    var zipRequests = 0;
+    server.listen((request) async {
+      if (request.uri.path.endsWith('/manifest.json')) {
+        manifestRequests++;
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(manifestText);
+      } else if (request.uri.path.endsWith('.zip')) {
+        zipRequests++;
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType('application', 'zip');
+        request.response.add(zipBytes);
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+
+    final manager = PatchManager(HttpZipPatchSource(
+      Uri.parse('http://127.0.0.1:${server.port}/patch/dynamic_flame_example.zip'),
+    ));
+    final manifest = await manager.fetchManifest();
+    expect(manifest!.buildId, 'build_1');
+    expect(manifestRequests, 1);
+    expect(zipRequests, 0, reason: '检查更新不应下载整包 zip');
+
+    final patch = await manager.fetchCurrent();
+    expect(patch!.buildId, 'build_1');
+    expect(patch.moduleSources['scene.js'], js);
+    expect(zipRequests, 1);
+  });
+
+  test('HttpZipPatchSource: 服务端无同目录 manifest 时回退下载 zip 检查更新', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final zipBytes = _patchZip(
+      buildId: 'build_1',
+      js: 'export class Scene { a() { return 1; } }',
+    );
+    var zipRequests = 0;
+    server.listen((request) async {
+      if (request.uri.path.endsWith('.zip')) {
+        zipRequests++;
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType('application', 'zip');
+        request.response.add(zipBytes);
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+
+    final manager = PatchManager(HttpZipPatchSource(
+      Uri.parse('http://127.0.0.1:${server.port}/patch/dynamic_flame_example.zip'),
+    ));
+    final manifest = await manager.fetchManifest();
+    expect(manifest!.buildId, 'build_1');
+    expect(zipRequests, 1);
+  });
 }

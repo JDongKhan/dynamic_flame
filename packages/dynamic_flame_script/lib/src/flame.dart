@@ -1,15 +1,16 @@
 import 'package:dynamic_flame_annotations/dynamic_flame_annotations.dart';
 
+import 'handle.dart';
 import 'native_host.dart';
+
+export 'handle.dart';
 
 /// Flame 宿主对象代理基类：Dart 侧只持有宿主注册表里的句柄。
 ///
 /// 这是框架内部契约，游戏脚本不需要直接使用；[World] / [Component] 及其子类
 /// 实现它，宿主用 `handle` 把原生 Dart 调用还原成真实的 Flame 对象。
 @PatchIgnore()
-abstract class FlameObject {
-  int get handle;
-}
+abstract class FlameObject implements HandleObject {}
 
 /// Flame `World` 的命令式代理（对应 `package:flame` 的 `World`）。
 ///
@@ -437,38 +438,23 @@ CameraComponent cameraFromHandle(int handle) => CameraComponent._fromHandle(hand
 @PatchIgnore()
 Vector2 vector2FromHandle(int handle) => Vector2._fromHandle(handle);
 
+final bool _flameHandleDecodersReady = _registerFlameHandleTypes();
+
+bool _registerFlameHandleTypes() {
+  registerHandleType('World', (h) => World._(h));
+  registerHandleType('Vector2', (h) => Vector2._fromHandle(h));
+  registerHandleType('Viewfinder', (h) => Viewfinder._fromHandle(h));
+  registerHandleType('Viewport', (h) => Viewport._fromHandle(h));
+  registerHandleType('CameraComponent', (h) => CameraComponent._fromHandle(h));
+  registerHandleType('Component', (h) => Component._(h));
+  registerHandleType('PositionComponent', (h) => PositionComponent._fromHandle(h));
+  registerHandleType('ShapeComponent', (h) => ShapeComponent._fromHandle(h));
+  registerHandleType('SvgComponent', (h) => SvgComponent._fromHandle(h));
+  return true;
+}
+
 /// 宿主返回值（`{ "$ref": type, "h": handle }`）→ 对应的代理对象 / 列表 / 普通 Map。
 Object? decodeFlameValue(Object? value) {
-  if (value is List) return value.map(decodeFlameValue).toList();
-  if (value is Map) {
-    final ref = value[r'$ref'];
-    final handle = value['h'];
-    if (ref is String && handle is num) {
-      final h = handle.toInt();
-      switch (ref) {
-        case 'World':
-          return World._(h);
-        case 'Vector2':
-          return Vector2._fromHandle(h);
-        case 'Viewfinder':
-          return Viewfinder._fromHandle(h);
-        case 'Viewport':
-          return Viewport._fromHandle(h);
-        case 'CameraComponent':
-          return CameraComponent._fromHandle(h);
-        case 'Component':
-          return Component._(h);
-        case 'PositionComponent':
-          return PositionComponent._fromHandle(h);
-        case 'ShapeComponent':
-          return ShapeComponent._fromHandle(h);
-        case 'SvgComponent':
-          return SvgComponent._fromHandle(h);
-        default:
-          return Component._(h);
-      }
-    }
-    return value.map((k, v) => MapEntry(k, decodeFlameValue(v)));
-  }
-  return value;
+  _flameHandleDecodersReady;
+  return decodeHandleValue(value, fallback: (h) => Component._(h));
 }

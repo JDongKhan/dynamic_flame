@@ -9,6 +9,7 @@ import '../capabilities/entity/sprite_style.dart';
 import '../capabilities/hud/hud_state.dart';
 import '../capabilities/input/input_state.dart';
 import '../flame/flame_proxy_registry.dart';
+import '../handle/handle_registry.dart';
 import '../script/flame_capability_channels.dart';
 import '../script/host_bridge.dart';
 import 'dynamic_flame_runtime.dart';
@@ -48,6 +49,9 @@ class DynamicFlameGame extends FlameGame implements DynamicFlameGameHost {
 
   /// Flame 对象代理映射表（句柄 ↔ 真实 Flame 实例），由本游戏持有并共享给运行时。
   late final FlameProxyRegistry flameRegistry;
+
+  @override
+  HandleRegistry get handleRegistry => flameRegistry;
 
   /// JS → 宿主唯一出口 `_app_host_.invoke` 的落点（通道 → Dart 方法）。
   final HostBridge bridge = HostBridge();
@@ -107,7 +111,7 @@ class DynamicFlameGame extends FlameGame implements DynamicFlameGameHost {
     FlameNative.bind(_nativeHost);
     // 通道闭包绑定本游戏宿主，JS 引擎与其它同时存活的 DynamicFlameGame 互不串绑。
     registerFlameCapabilityChannels(bridge, nativeHost: _nativeHost);
-    registerFlameProxyChannels(bridge, nativeHost: _nativeHost);
+    registerHandleChannels(bridge, nativeHost: _nativeHost);
     hostMethods.forEach(bridge.registerHostMethod);
     world.add(_BackdropComponent(logicalWidth, logicalHeight));
     // 宿主共享状态就绪后再绑定运行时，运行时可在 onAttach 里创建自己的引擎等资源。
@@ -300,6 +304,22 @@ class _GameNativeHost implements FlameNativeHost {
 
   @override
   int get flameSizeHandle => game.flameRegistry.sizeHandle;
+
+  @override
+  int handleCreate(String kind, String type, Object? args) =>
+      game.flameRegistry.createHandle(kind, type, args) as int;
+
+  @override
+  Object? handleCall(int handle, String member, Object? args) =>
+      game.flameRegistry.callHandle(handle, member, args);
+
+  @override
+  Object? handleGet(int handle, String property) =>
+      game.flameRegistry.getHandle(handle, property);
+
+  @override
+  void handleSet(int handle, String property, Object? value) =>
+      game.flameRegistry.setHandle(handle, property, value);
 
   @override
   int flameCreate(String type, Object? args) =>

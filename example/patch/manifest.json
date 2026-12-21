@@ -1,6 +1,6 @@
 {
   "protocol": "1.1",
-  "buildId": "8128b99d38af",
+  "buildId": "e2adb120a076",
   "generator": "dynamic_flame_generator 0.1.0",
   "scripts": [
     {
@@ -14,8 +14,8 @@
   "modules": [
     {
       "path": "flame.js",
-      "sha256": "d4e0377d6e38b9eb1eb5e4242bc12d937aa073fb9fedb0f2d43983c6aecc4b9d",
-      "size": 7303
+      "sha256": "6dd349d3f2eb6ebfe6f838a6f91bdc10c689561c1b91b6a3d480820d00dac995",
+      "size": 5221
     },
     {
       "path": "packages/flame_svg.js",
@@ -24,8 +24,8 @@
     },
     {
       "path": "runtime.js",
-      "sha256": "4d617ccf61f705a8a20bc5d3cae3feae9df4e1fcce3fff400b536520d35e65d3",
-      "size": 2303
+      "sha256": "641702fbc576f7e4ea618a07d2caa086c024c03235356112b2404951507c7cb7",
+      "size": 15276
     },
     {
       "path": "scripts/model/config.js",

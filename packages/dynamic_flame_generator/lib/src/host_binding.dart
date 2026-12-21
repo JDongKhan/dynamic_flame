@@ -10,7 +10,7 @@ import 'package:analyzer/dart/element/type.dart';
 ///   - 类：Flame 宿主对象代理类（例如 `@HostInjected('World') class World`），
 ///     同名 JS 类继承 `__df.FlameProxy`，成员访问映射成宿主同名操作；
 ///   - `GameScene.world` 不由源码翻译：`runtime.js` 里的 JS 版 `GameScene`
-///     是手写基类，world getter 走 `__df.flame.getter("Flame.world")` 宿主通道；
+///     是手写基类，world/camera/size 由激活时宿主上下文注入；
 ///   - 顶层 getter：翻译为缓存的 `__df.flame.getter(通道)`；
 /// - `@PatchIgnore()`：不参与翻译的类。
 ///

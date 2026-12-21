@@ -57,10 +57,10 @@ void main() {
     Map<String, String> extraModules = const {},
     ScriptEntry entry = _entry,
   }) {
-    final modules = <String, String>{
+    final modules = withRuntimeSupport(<String, String>{
       entry.file: entryJs,
       ...extraModules,
-    };
+    });
     return ScriptSession.load(
       buildId: buildId,
       entry: entry,
@@ -475,10 +475,10 @@ export class B {
       final session = ScriptSession.load(
         buildId: 'cyc',
         entry: entry,
-        moduleSources: const {
+        moduleSources: withRuntimeSupport(const {
           'cycle/a.js': aJs,
           'cycle/b.js': bJs,
-        },
+        }),
         engine: rig.engine,
         onError: rig.errors.add,
       );

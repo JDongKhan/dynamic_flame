@@ -5,6 +5,7 @@ import '../capabilities/entity/entity_store.dart';
 import '../capabilities/hud/hud_state.dart';
 import '../capabilities/input/input_state.dart';
 import '../flame/flame_proxy_registry.dart';
+import '../handle/handle_registry.dart';
 import '../script/host_bridge.dart';
 
 /// [DynamicFlameGame] 暴露给运行时的宿主能力（共享的 Flame 世界与脚本基础能力）。
@@ -20,6 +21,9 @@ abstract interface class DynamicFlameGameHost {
 
   HostBridge get bridge;
   FlameProxyRegistry get flameRegistry;
+
+  /// 通用跨端 HandleObject 注册表（Flame 对象是其中的 `flame` kind）。
+  HandleRegistry get handleRegistry;
   InputState get input;
   HudState get hud;
   EntityStore get entities;

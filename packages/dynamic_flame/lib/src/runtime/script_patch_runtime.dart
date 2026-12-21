@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../game/dynamic_flame_runtime.dart';
 import '../patch/patch_cache.dart';
@@ -9,8 +10,9 @@ import '../script/script_session.dart';
 
 /// JS 补丁热更运行时。
 ///
-/// 封装补丁拉取/校验、单个 JS 引擎、脚本会话、场景级热切换（保状态快照）与
-/// 自动轮询；宿主 [DynamicFlameGame] 只按抽象生命周期调用它，不感知 JS/补丁细节。
+/// 封装启动检查更新（无更新直接用本地缓存、有更新才下载整包、检查异常跳过并提示）、
+/// 补丁拉取/校验、单个 JS 引擎、脚本会话、场景级热切换（保状态快照）与轻量轮询；
+/// 宿主 [DynamicFlameGame] 只按抽象生命周期调用它，不感知 JS/补丁细节。
 class ScriptPatchRuntime extends DynamicFlameRuntime {
   ScriptPatchRuntime({
     required this.patchManager,
@@ -22,7 +24,7 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
 
   final String scriptId;
 
-  /// 可选本地补丁缓存：在线拉取成功后写入，远程不可用时回退加载。
+  /// 可选本地补丁缓存：拉取/热更生效后写入；启动无更新直接用它，检查/更新异常时回退它。
   final PatchCache? cache;
 
   ScriptEngine? _engine;
@@ -31,7 +33,8 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
   double? _autoReloadSeconds;
   double _pollAccumulator = 0;
   bool _polling = false;
-  bool _initialLoadAttempted = false;
+  Future<bool>? _initialLoad;
+  String? _updateNotice;
   int _hotSwapCount = 0;
   bool _disposed = false;
   bool _usingCache = false;
@@ -45,7 +48,7 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
 
   bool get isRunning => _session != null;
 
-  /// 当前运行中的补丁是否来自本地缓存（远程不可用时的回退）。
+  /// 当前运行中的补丁是否使用本地缓存启动（检查更新异常时的回退；无更新直接用缓存为 false）。
   bool get usingCache => _usingCache;
 
   @override
@@ -56,8 +59,9 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
 
   void _publishStatus() {
     final cachedTag = _usingCache ? ' · 本地缓存' : '';
+    final noticeTag = _updateNotice == null ? '' : ' · ${_updateNotice!}';
     host.updateStatus(
-      '补丁 ${buildId ?? '—'}$cachedTag · 热更 $_hotSwapCount 次 · '
+      '补丁 ${buildId ?? '—'}$cachedTag$noticeTag · 热更 $_hotSwapCount 次 · '
       '脚本 ${_session != null ? '运行中' : '未启动'}',
     );
   }
@@ -65,50 +69,120 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
   @override
   Future<void> onLoad() => ensureInitialPatchLoaded();
 
-  /// 首次加载：拉取并应用首个补丁；远程失败时回退本地缓存补丁。
-  /// 全部失败只上报错误，不抛异常阻塞引擎。
-  Future<bool> ensureInitialPatchLoaded() async {
-    if (_disposed) return false;
-    if (_initialLoadAttempted && _session != null) return true;
-    _initialLoadAttempted = true;
-    String failure;
+  /// 启动检查更新并加载首个补丁（同一时刻只会执行一次，重复调用共享同一 Future）。
+  ///
+  /// 流程：
+  /// 1. 先读本地缓存并轻量检查远程清单（只读 manifest，不下载模块资源）；
+  /// 2. 远程 buildId 与缓存一致（无更新）：跳过更新，直接用缓存启动；
+  /// 3. 有新版本或首次启动：拉取并校验全量补丁，成功后应用并写缓存；
+  /// 4. 检查更新异常：跳过更新，直接提示检查异常；有本地缓存则用缓存启动，
+  ///    无缓存才上报错误（不抛异常阻塞引擎）。
+  Future<bool> ensureInitialPatchLoaded() {
+    if (_disposed) return Future.value(false);
+    if (_session != null) return Future.value(true);
+    final inflight = _initialLoad;
+    if (inflight != null) return inflight;
+    final future = _runInitialUpdateCheck();
+    _initialLoad = future;
+    return future.whenComplete(() {
+      if (identical(_initialLoad, future)) _initialLoad = null;
+    });
+  }
+
+  Future<bool> _runInitialUpdateCheck() async {
+    final cache = this.cache;
+    ResolvedPatch? cached;
+    String? cacheIssue;
+    if (cache != null) {
+      try {
+        cached = await cache.load();
+      } catch (e) {
+        cacheIssue = '$e';
+      }
+    }
+
+    PatchManifest? remote;
+    String? checkIssue;
+    try {
+      remote = await patchManager.fetchManifest();
+    } on PatchFormatException catch (e) {
+      checkIssue = e.message;
+    } catch (e) {
+      checkIssue = '$e';
+    }
+
+    if (checkIssue != null) {
+      if (cached != null) {
+        _usingCache = true;
+        _updateNotice = '检查更新异常（已跳过更新）';
+        final ok = applyPatch(cached, hot: false);
+        if (ok) return true;
+        _updateNotice = null;
+      }
+      final cacheNote = cacheIssue == null ? '' : '；本地缓存不可用: $cacheIssue';
+      host.reportError('检查更新异常: $checkIssue$cacheNote');
+      return false;
+    }
+
+    if (remote == null) {
+      if (cached != null) {
+        _usingCache = true;
+        _updateNotice = '检查更新异常（未找到补丁清单，已跳过更新）';
+        final ok = applyPatch(cached, hot: false);
+        if (ok) return true;
+        _updateNotice = null;
+      }
+      host.reportError('未找到补丁：请先用 dynamic_flame_generator 构建 manifest.json 与脚本');
+      return false;
+    }
+
+    // 无更新：远程与本地缓存是同一版本，跳过资源下载直接启动。
+    if (cached != null && cached.buildId == remote.buildId) {
+      _usingCache = false;
+      _updateNotice = null;
+      return applyPatch(cached, hot: false);
+    }
+
+    // 有更新（或首次启动）：拉取并校验全量补丁。
     try {
       final patch = await patchManager.fetchCurrent();
       if (patch != null) {
         _usingCache = false;
+        _updateNotice = null;
         final ok = applyPatch(patch, hot: false);
         if (ok) await _saveCache(patch);
         return ok;
       }
-      failure = '未找到补丁：请先用 dynamic_flame_generator 构建 manifest.json 与脚本';
     } on PatchFormatException catch (e) {
-      failure = '补丁加载失败: ${e.message}';
+      if (cached != null) {
+        return _startCachedAfterUpdateFailure(cached);
+      }
+      host.reportError('补丁加载失败: ${e.message}');
+      return false;
     } catch (e) {
-      failure = '补丁加载异常: $e';
+      if (cached != null) {
+        return _startCachedAfterUpdateFailure(cached);
+      }
+      host.reportError('补丁加载异常: $e');
+      return false;
     }
-    if (await _loadCachedPatch()) return true;
-    host.reportError(failure);
+    if (cached != null) {
+      return _startCachedAfterUpdateFailure(cached);
+    }
+    host.reportError('未找到补丁：请先用 dynamic_flame_generator 构建 manifest.json 与脚本');
     return false;
   }
 
-  /// 尝试从本地缓存启动（只有缓存补丁校验通过并成功激活才算成功）。
-  Future<bool> _loadCachedPatch() async {
-    final cache = this.cache;
-    if (cache == null) return false;
-    try {
-      final cached = await cache.load();
-      if (cached == null) return false;
-      final previous = _usingCache;
-      _usingCache = true;
-      final ok = applyPatch(cached, hot: false);
-      if (!ok) {
-        _usingCache = previous;
-        _publishStatus();
-      }
-      return ok;
-    } catch (_) {
-      return false;
+  /// 已检查到新版本但下载/校验失败：跳过更新，回退本地缓存启动并提示。
+  bool _startCachedAfterUpdateFailure(ResolvedPatch cached) {
+    _usingCache = true;
+    _updateNotice = '检查更新异常（已跳过更新）';
+    final ok = applyPatch(cached, hot: false);
+    if (!ok) {
+      _updateNotice = null;
+      _publishStatus();
     }
+    return ok;
   }
 
   Future<void> _saveCache(ResolvedPatch patch) async {
@@ -119,6 +193,21 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
     } catch (_) {
       // 缓存写入失败不影响当前补丁运行。
     }
+  }
+
+  /// 激活 GameScene 时传给 JS 的宿主上下文：world / camera / size 都是指向真实
+  /// Flame 对象的实时代理引用（句柄），不在 JS 侧缓存数值；后续读写继续经
+  /// `Handle.get/set`（kind='flame'）落到活对象，保证实时性。
+  String _sceneHostJson() {
+    final nativeHost = host.nativeHost;
+    return jsonEncode(<String, Object?>{
+      'world': <String, Object?>{r'$ref': 'World', 'h': nativeHost.flameWorldHandle},
+      'camera': <String, Object?>{
+        r'$ref': 'CameraComponent',
+        'h': nativeHost.flameCameraHandle,
+      },
+      'size': <String, Object?>{r'$ref': 'Vector2', 'h': nativeHost.flameSizeHandle},
+    });
   }
 
   /// 激活一份已校验的补丁。
@@ -166,6 +255,7 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
         moduleSources: patch.moduleSources,
         onError: host.reportError,
         snapshotJson: snapshot,
+        hostJson: _sceneHostJson(),
       );
     } catch (e) {
       host.reportError('${isHotSwap ? '热更新失败，保持旧版本运行' : '脚本启动失败'}: $e');
@@ -182,13 +272,32 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
   }
 
   /// 检查补丁源是否有新版本；有则热切换。返回是否发生了切换。
+  ///
+  /// 先轻量读清单比较 buildId：相同直接跳过（不下载全量资源）；不同才拉取
+  /// 完整补丁并热切换。启动检查进行中时直接跳过，避免重复检查。
   Future<bool> checkForPatch() async {
-    if (_disposed || _polling) return false;
+    if (_disposed || _polling || _initialLoad != null) return false;
     _polling = true;
     try {
+      final manifest = await patchManager.fetchManifest();
+      if (manifest == null) {
+        // 正在使用本地缓存时，远程清单消失静默保持离线可玩状态。
+        if (!_usingCache) {
+          host.reportError('补丁清单消失（manifest.json 不存在）');
+        }
+        return false;
+      }
+      if (manifest.buildId == _activePatch?.buildId) {
+        if (_usingCache) {
+          // 远程已恢复且与缓存一致：切回在线状态，不清空已有会话。
+          _usingCache = false;
+          _updateNotice = null;
+          _publishStatus();
+        }
+        return false;
+      }
       final patch = await patchManager.fetchCurrent();
       if (patch == null) {
-        // 正在使用本地缓存时，远程清单消失静默保持离线可玩状态。
         if (!_usingCache) {
           host.reportError('补丁清单消失（manifest.json 不存在）');
         }
@@ -196,8 +305,8 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
       }
       if (patch.buildId == _activePatch?.buildId) {
         if (_usingCache) {
-          // 远程已恢复且与缓存一致：切回在线状态，不清空已有会话。
           _usingCache = false;
+          _updateNotice = null;
           _publishStatus();
         }
         return false;
@@ -205,6 +314,7 @@ class ScriptPatchRuntime extends DynamicFlameRuntime {
       final swapped = applyPatch(patch, hot: true);
       if (swapped) {
         _usingCache = false;
+        _updateNotice = null;
         _publishStatus();
         await _saveCache(patch);
       }

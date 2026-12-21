@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:dynamic_flame_annotations/dynamic_flame_annotations.dart';
-
 import 'flame.dart';
 import 'native_host.dart';
 
@@ -28,13 +26,13 @@ class GameScene {
   /// 由宿主直接注入当前游戏的 `World` 代理（`DynamicFlameGame` 的 world）。
   ///
   /// Dart 原生运行时 / 驱动在调用 `onLoad` 前调用；JS 侧不调用该方法，
-  /// 由 JS runtime 调 `bindHost(gameHost)` 注入宿主对象集合，再经 HostInjected getter 取 world。
+  /// 由 JS runtime 在激活实例时经 `bindHost(host)` 注入宿主传入的实时代理。
   void bindWorld(World world) {
     _world = world;
   }
 
   /// 由宿主把当前 `DynamicFlameGame` 的对象集合注入原生场景（对应 JS 侧
-  /// `bindHost(gameHost)`）：world / camera / size。
+  /// 激活时由 `ScriptPatchRuntime` 传入宿主上下文并调 `bindHost(host)`）：world / camera / size。
   void bindGame({
     required World world,
     required CameraComponent camera,
@@ -47,10 +45,9 @@ class GameScene {
 
   /// 当前游戏自己的 Flame `World` 代理。
   ///
-  /// Dart 原生侧直接使用宿主通过 [bindWorld] 传入的 `DynamicFlameGame.world`；
-  /// JS 侧由手写的 JS `GameScene` 基类从 `this.__host.world` 获取
-  /// （`gameHost.world` 是走 `__df.flame.getter("Flame.world")` 的 HostInjected getter）。
-  @HostInjected('Flame.world')
+  /// Dart 原生侧直接使用宿主通过 [bindWorld] / [bindGame] 传入的
+  /// `DynamicFlameGame.world`；JS 侧由手写的 JS `GameScene` 基类从
+  /// `this.__host.world` 获取（激活时随宿主上下文注入的 `World` 实时代理）。
   World get world {
     final world = _world;
     if (world == null) {
@@ -64,8 +61,8 @@ class GameScene {
   /// 当前游戏相机代理（对应 `FlameGame.camera`）。
   ///
   /// Dart 原生侧使用 [bindGame] 注入的真实游戏相机代理；JS 侧由手写的
-  /// JS `GameScene` 基类从 `this.__host.camera` 获取（走 `Flame.camera` 宿主通道）。
-  @HostInjected('Flame.camera')
+  /// JS `GameScene` 基类从 `this.__host.camera` 获取（激活时随宿主上下文注入的
+  /// `CameraComponent` 实时代理）。
   CameraComponent get camera {
     final camera = _camera;
     if (camera == null) {
@@ -79,8 +76,7 @@ class GameScene {
   /// 当前游戏逻辑视口尺寸（对应 `FlameGame.size`，类型为 `Vector2`）。
   ///
   /// Dart 原生侧使用 [bindGame] 注入；JS 侧由手写的 JS `GameScene` 基类从
-  /// `this.__host.size` 获取（走 `Flame.size` 宿主通道）。
-  @HostInjected('Flame.size')
+  /// `this.__host.size` 获取（激活时随宿主上下文注入、指向真实 `Vector2` 的实时代理）。
   Vector2 get size {
     final size = _size;
     if (size == null) {

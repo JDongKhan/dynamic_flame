@@ -32,11 +32,11 @@ export class GameScene {
     });
   }
   bindHost(host) {
-    this.__host = host;
+    this.__host = host || {};
   }
   _requireHost() {
     if (!this.__host) {
-      throw new Error("GameScene 宿主对象尚未注入");
+      throw new Error("GameScene 宿主上下文尚未注入");
     }
     return this.__host;
   }
@@ -50,19 +50,19 @@ export class GameScene {
     return this._requireHost().size;
   }
   get children() {
-    return this._requireHost().children;
+    return __df.flame.decode(_app_host_.invoke("Game.children", []));
   }
   add(component) {
-    this._requireHost().add(component);
+    return __df.flame.decode(_app_host_.invoke("Game.add", [component]));
   }
   addAll(components) {
-    this._requireHost().addAll(components);
+    return __df.flame.decode(_app_host_.invoke("Game.addAll", [components]));
   }
   remove(component) {
-    this._requireHost().remove(component);
+    return __df.flame.decode(_app_host_.invoke("Game.remove", [component]));
   }
   removeAll(components) {
-    this._requireHost().removeAll(components);
+    return __df.flame.decode(_app_host_.invoke("Game.removeAll", [components]));
   }
   onLoad() {}
   onMount() {}
@@ -82,22 +82,22 @@ export class Vector2 extends __df.FlameProxy {
     }
   }
   get x() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "x" }));
+    return this.__memberGet("x");
   }
   set x(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "x", "v": v });
+    this.__memberSet("x", v);
   }
   get y() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "y" }));
+    return this.__memberGet("y");
   }
   set y(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "y", "v": v });
+    this.__memberSet("y", v);
   }
   setValues(x, y) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setValues", "a": [x, y] }));
+    return this.__memberCall("setValues", [x, y]);
   }
   clone() {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "clone", "a": [] }));
+    return this.__memberCall("clone", []);
   }
 }
 __df.flame.register("Vector2", Vector2);
@@ -107,16 +107,16 @@ export class Viewfinder extends __df.FlameProxy {
     super(__init);
   }
   get zoom() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "zoom" }));
+    return this.__memberGet("zoom");
   }
   set zoom(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "zoom", "v": v });
+    this.__memberSet("zoom", v);
   }
   get position() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "position" }));
+    return this.__memberGet("position");
   }
   set position(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "position", "v": v });
+    this.__memberSet("position", v);
   }
 }
 __df.flame.register("Viewfinder", Viewfinder);
@@ -126,7 +126,7 @@ export class CameraComponent extends __df.FlameProxy {
     super(__init);
   }
   get viewfinder() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "viewfinder" }));
+    return this.__memberGet("viewfinder");
   }
 }
 __df.flame.register("CameraComponent", CameraComponent);
@@ -140,13 +140,13 @@ export class Component extends __df.FlameProxy {
     }
   }
   get priority() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "priority" }));
+    return this.__memberGet("priority");
   }
   set priority(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "priority", "v": v });
+    this.__memberSet("priority", v);
   }
   removeFromParent() {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "removeFromParent", "a": [] }));
+    return this.__memberCall("removeFromParent", []);
   }
 }
 __df.flame.register("Component", Component);
@@ -166,43 +166,43 @@ export class PositionComponent extends Component {
     }
   }
   get x() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "x" }));
+    return this.__memberGet("x");
   }
   set x(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "x", "v": v });
+    this.__memberSet("x", v);
   }
   get y() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "y" }));
+    return this.__memberGet("y");
   }
   set y(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "y", "v": v });
+    this.__memberSet("y", v);
   }
   get width() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "width" }));
+    return this.__memberGet("width");
   }
   set width(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "width", "v": v });
+    this.__memberSet("width", v);
   }
   get height() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "height" }));
+    return this.__memberGet("height");
   }
   set height(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "height", "v": v });
+    this.__memberSet("height", v);
   }
   get angle() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "angle" }));
+    return this.__memberGet("angle");
   }
   set angle(v) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "angle", "v": v });
+    this.__memberSet("angle", v);
   }
   moveTo(x, y) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "moveTo", "a": [x, y] }));
+    return this.__memberCall("moveTo", [x, y]);
   }
   resize(width, height) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "resize", "a": [width, height] }));
+    return this.__memberCall("resize", [width, height]);
   }
   setAngle(angle) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setAngle", "a": [angle] }));
+    return this.__memberCall("setAngle", [angle]);
   }
 }
 __df.flame.register("PositionComponent", PositionComponent);
@@ -228,13 +228,13 @@ export class World extends Component {
     super(__init);
   }
   add(component) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "add", "a": [component] }));
+    return this.__memberCall("add", [component]);
   }
   remove(component) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "remove", "a": [component] }));
+    return this.__memberCall("remove", [component]);
   }
   get children() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "children" }));
+    return this.__memberGet("children");
   }
 }
 __df.flame.register("World", World);
@@ -557,12 +557,13 @@ void main() {
     final session = ScriptSession.load(
       buildId: 'b1',
       entry: _entry,
-      moduleSources: const {
+      moduleSources: withRuntimeSupport(const {
         'scene.js': _sceneJs,
         'flame_api.js': _flameApiJs,
-      },
+      }),
       engine: rig.engine,
       onError: rig.errors.add,
+      hostJson: rig.sceneHostJson,
     );
     addTearDown(session.dispose);
 
@@ -597,19 +598,74 @@ void main() {
     final session2 = ScriptSession.load(
       buildId: 'b2',
       entry: _entry,
-      moduleSources: const {
+      moduleSources: withRuntimeSupport(const {
         'scene.js': _sceneJs,
         'flame_api.js': _flameApiJs,
-      },
+      }),
       engine: rig.engine,
       onError: rig.errors.add,
       snapshotJson: snapshot,
+      hostJson: rig.sceneHostJson,
     );
     addTearDown(session2.dispose);
     expect(rig.errors, isEmpty);
     expect(rect.position.x, 77);
     expect(rect.position.y, 88);
     expect((rig.world.children.whereType<PositionComponent>().length), 2);
+  });
+
+  test('新版本 runtime.js 已加载但脚本加载失败时，旧场景与代理类表仍可使用', () {
+    final rig = TestRig();
+    addTearDown(rig.dispose);
+    rig.flameRegistry.registerType('SvgComponent', (args) {
+      return _FakeSvgComponent(
+        filename: args.text('filename', required: true),
+        position: Vector2(args.number('x'), args.number('y')),
+        size: Vector2(args.number('width'), args.number('height')),
+      );
+    });
+
+    final session = ScriptSession.load(
+      buildId: 'b1',
+      entry: _entry,
+      moduleSources: withRuntimeSupport(const {
+        'scene.js': _sceneJs,
+        'flame_api.js': _flameApiJs,
+      }),
+      engine: rig.engine,
+      onError: rig.errors.add,
+      hostJson: rig.sceneHostJson,
+    );
+    addTearDown(session.dispose);
+    expect(rig.errors, isEmpty);
+    final rect = rig.world.children
+        .whereType<PositionComponent>()
+        .singleWhere((c) => c is! _FakeSvgComponent);
+    expect(rig.engine.evaluate('__df.flame.wrap("PositionComponent", 1).toString()'),
+        'PositionComponent#1');
+
+    // b2 先加载新版 runtime.js（替换了全局运行时对象），随后入口因缺依赖失败
+    expect(
+      () => ScriptSession.load(
+        buildId: 'b2',
+        entry: _entry,
+        moduleSources: withRuntimeSupport(const {
+          'scene.js': "import { x } from './gone.js';\nexport class Scene {}",
+        }),
+        engine: rig.engine,
+        onError: rig.errors.add,
+        hostJson: rig.sceneHostJson,
+      ),
+      throwsA(isA<ScriptSessionException>()),
+    );
+
+    // 旧版本继续运行：scene 槽位共享、旧 Flame 代理类表跨版本保留
+    expect(session.tick(0.016), isTrue);
+    expect(rect.position.x, 11);
+    expect(rect.angle, 0.5);
+    expect(rig.engine.evaluate('__df.flame.wrap("PositionComponent", 1).toString()'),
+        'PositionComponent#1');
+    expect(rig.errors, isEmpty);
   });
 
   testWidgets('ShapeComponent 代理：数据驱动外观参数落到真实 Flame 组件并支持运行时修改',
@@ -651,19 +707,20 @@ void main() {
     });
   });
 
-  test('GameScene.world 通过 Flame.world 宿主通道取当前游戏的 world（JS）', () {
+  test('GameScene.world 由激活时宿主上下文注入并指向当前游戏的 world（JS）', () {
     final rig = TestRig();
     addTearDown(rig.dispose);
 
     final session = ScriptSession.load(
       buildId: 'b1',
       entry: _scopeEntry,
-      moduleSources: const {
+      moduleSources: withRuntimeSupport(const {
         'scope_scene.js': _scopeSceneJs,
         'flame_api.js': _flameApiJs,
-      },
+      }),
       engine: rig.engine,
       onError: rig.errors.add,
+      hostJson: rig.sceneHostJson,
     );
     addTearDown(session.dispose);
 
@@ -675,7 +732,7 @@ void main() {
     expect(moved.size.y, 6);
   });
 
-  test('GameScene.camera / size / add / addAll / remove / removeAll / children（JS 通道）', () {
+  test('GameScene.camera / size 激活时注入，add / addAll / remove / removeAll / children 经桥调用宿主（JS）', () {
     final rig = TestRig();
     addTearDown(rig.dispose);
 
@@ -688,12 +745,13 @@ void main() {
         sha256: 'unused',
         size: 0,
       ),
-      moduleSources: const {
+      moduleSources: withRuntimeSupport(const {
         'api_scene.js': _gameApiSceneJs,
         'flame_api.js': _flameApiJs,
-      },
+      }),
       engine: rig.engine,
       onError: rig.errors.add,
+      hostJson: rig.sceneHostJson,
     );
     addTearDown(session.dispose);
 
@@ -710,6 +768,11 @@ void main() {
     expect(snap['countRemove'], 1);
     expect(snap['countRemoveAll'], 0);
     expect(rig.gameRoot.children, isEmpty);
+
+    // size 是构建时注入的指向真实 Vector2 的实时代理：宿主对象变化后读取同步变化。
+    rig.gameSize.setValues(640, 960);
+    expect(rig.engine.evaluate('String(__df._state.scene.size.x)'), '640');
+    expect(rig.engine.evaluate('String(__df._state.scene.size.y)'), '960');
   });
 
   test('GameScene.camera / size / add / remove（Dart 原生代理）', () {

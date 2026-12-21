@@ -79,54 +79,43 @@ void registerFlameCapabilityChannels(
   bridge.registerHostMethod('View.width', () => host.viewWidth);
   bridge.registerHostMethod('View.height', () => host.viewHeight);
 }
-/// 把 Flame 对象代理通道（`Flame.create/call/get/set/world`）注册到桥。
+/// 把通用跨端 HandleObject 通道（`Handle.create/call/get/set`）与 `Game.*` 根组件操作通道注册到桥。
 ///
-/// JS 侧生成的代理类（`__df.FlameProxy` 子类）只发这 5 个通道；宿主的
-/// [FlameProxyRegistry] 把句柄还原成真实 Flame 实例并调用同名方法/属性，
-/// Dart 原生代理类（`World` / `PositionComponent` 等）走的是同一套宿主接口。
-void registerFlameProxyChannels(
+/// JS 侧所有 `__df.HandleObject` 子类（内置的 `__df.FlameProxy` 以及未来其它对象）
+/// 只发这 4 个通用对象通道；宿主 `HandleRegistry` 按 `kind` 分派到对应处理器
+/// （Flame 对象为 `flame` kind），把句柄还原成真实对象并执行同名方法/属性。
+void registerHandleChannels(
   HostBridge bridge, {
   FlameNativeHost? nativeHost,
 }) {
   final host = nativeHost ?? FlameNative.host;
-  bridge.registerHostMethod('Flame.create', (
-    {required String type, required Object? args}) {
-    return host.flameCreate(type, args);
+  bridge.registerHostMethod('Handle.create', ({
+    required String kind,
+    required String type,
+    Object? args,
+  }) {
+    return host.handleCreate(kind, type, args);
   });
-  bridge.registerHostMethod('Flame.call', (
-    {required num h, required String m, required Object? a}) {
-    return host.flameCall(h.toInt(), m, a);
+  bridge.registerHostMethod('Handle.call', ({
+    required num h,
+    required String m,
+    Object? a,
+  }) {
+    return host.handleCall(h.toInt(), m, a);
   });
-  bridge.registerHostMethod('Flame.get', ({required num h, required String p}) {
-    return host.flameGet(h.toInt(), p);
+  bridge.registerHostMethod('Handle.get', ({required num h, required String p}) {
+    return host.handleGet(h.toInt(), p);
   });
-  bridge.registerHostMethod('Flame.set', (
-    {required num h, required String p, required Object? v}) {
-    host.flameSet(h.toInt(), p, v);
+  bridge.registerHostMethod('Handle.set', ({
+    required num h,
+    required String p,
+    Object? v,
+  }) {
+    host.handleSet(h.toInt(), p, v);
     return null;
   });
-  // 返回本桥绑定的宿主（即当前 DynamicFlameGame）的真实 world。
-  bridge.registerHostMethod('Flame.world', () {
-    return <String, Object?>{
-      r'$ref': 'World',
-      'h': host.flameWorldHandle,
-    };
-  });
-  // 相机与游戏逻辑视口尺寸（GameScene.camera / GameScene.size）。
-  bridge.registerHostMethod('Flame.camera', () {
-    return <String, Object?>{
-      r'$ref': 'CameraComponent',
-      'h': host.flameCameraHandle,
-    };
-  });
-  bridge.registerHostMethod('Flame.size', () {
-    return <String, Object?>{
-      r'$ref': 'Vector2',
-      'h': host.flameSizeHandle,
-    };
-  });
-
-  // GameScene 继承自 FlameGame 的根组件能力：add/addAll/remove/removeAll/children。
+  // GameScene 的根组件操作通道：add/addAll/remove/removeAll/children 由 JS 版
+  // GameScene 方法/取值器直接经唯一宿主出口调用；world/camera/size 在激活时由宿主注入。
   bridge.registerHostMethod('Game.add', (Object? component) {
     host.flameCall(host.flameGameHandle, 'add', [component]);
   });

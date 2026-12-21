@@ -19,6 +19,7 @@ export 'src/capabilities/entity/sprite_style.dart';
 export 'src/capabilities/hud/hud_state.dart';
 export 'src/capabilities/input/input_state.dart';
 export 'src/flame/flame_proxy_registry.dart';
+export 'src/handle/handle_registry.dart';
 export 'src/game/dynamic_flame_game.dart';
 export 'src/game/dynamic_flame_runtime.dart';
 export 'src/patch/patch_cache.dart';

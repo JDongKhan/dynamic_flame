@@ -9,16 +9,16 @@ export class Component extends __df.FlameProxy {
     }
   }
   get priority() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "priority" }));
+    return this.__memberGet("priority");
   }
   set priority(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "priority", "v": value });
+    this.__memberSet("priority", value);
   }
   setPriority(value) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setPriority", "a": [value] }));
+    return this.__memberCall("setPriority", [value]);
   }
   removeFromParent() {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "removeFromParent", "a": [] }));
+    return this.__memberCall("removeFromParent", []);
   }
 }
 __df.flame.register("Component", Component);
@@ -37,43 +37,43 @@ export class PositionComponent extends Component {
     }
   }
   get x() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "x" }));
+    return this.__memberGet("x");
   }
   set x(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "x", "v": value });
+    this.__memberSet("x", value);
   }
   get y() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "y" }));
+    return this.__memberGet("y");
   }
   set y(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "y", "v": value });
+    this.__memberSet("y", value);
   }
   get width() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "width" }));
+    return this.__memberGet("width");
   }
   set width(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "width", "v": value });
+    this.__memberSet("width", value);
   }
   get height() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "height" }));
+    return this.__memberGet("height");
   }
   set height(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "height", "v": value });
+    this.__memberSet("height", value);
   }
   get angle() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "angle" }));
+    return this.__memberGet("angle");
   }
   set angle(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "angle", "v": value });
+    this.__memberSet("angle", value);
   }
   moveTo(x, y) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "moveTo", "a": [x, y] }));
+    return this.__memberCall("moveTo", [x, y]);
   }
   resize(width, height) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "resize", "a": [width, height] }));
+    return this.__memberCall("resize", [width, height]);
   }
   setAngle(angle) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setAngle", "a": [angle] }));
+    return this.__memberCall("setAngle", [angle]);
   }
 }
 __df.flame.register("PositionComponent", PositionComponent);
@@ -95,22 +95,22 @@ export class ShapeComponent extends PositionComponent {
     }
   }
   get shape() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "shape" }));
+    return this.__memberGet("shape");
   }
   set shape(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "shape", "v": value });
+    this.__memberSet("shape", value);
   }
   get color() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "color" }));
+    return this.__memberGet("color");
   }
   set color(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "color", "v": value });
+    this.__memberSet("color", value);
   }
   get alpha() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "alpha" }));
+    return this.__memberGet("alpha");
   }
   set alpha(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "alpha", "v": value });
+    this.__memberSet("alpha", value);
   }
 }
 __df.flame.register("ShapeComponent", ShapeComponent);
@@ -124,41 +124,41 @@ export class Vector2 extends __df.FlameProxy {
     }
   }
   get x() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "x" }));
+    return this.__memberGet("x");
   }
   set x(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "x", "v": value });
+    this.__memberSet("x", value);
   }
   get y() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "y" }));
+    return this.__memberGet("y");
   }
   set y(value) {
-    _app_host_.invoke("Flame.set", { "h": this.__h, "p": "y", "v": value });
+    this.__memberSet("y", value);
   }
   get length() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "length" }));
+    return this.__memberGet("length");
   }
   setValues(x, y) {
     y = (y === undefined) ? null : y;
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setValues", "a": [x, y] }));
+    return this.__memberCall("setValues", [x, y]);
   }
   setFrom(other) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setFrom", "a": [other] }));
+    return this.__memberCall("setFrom", [other]);
   }
   setZero() {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "setZero", "a": [] }));
+    return this.__memberCall("setZero", []);
   }
   clone() {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "clone", "a": [] }));
+    return this.__memberCall("clone", []);
   }
   add(other) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "add", "a": [other] }));
+    return this.__memberCall("add", [other]);
   }
   subtract(other) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "subtract", "a": [other] }));
+    return this.__memberCall("subtract", [other]);
   }
   scaled(factor) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "scaled", "a": [factor] }));
+    return this.__memberCall("scaled", [factor]);
   }
 }
 __df.flame.register("Vector2", Vector2);
@@ -171,13 +171,13 @@ export class World extends Component {
     }
   }
   add(component) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "add", "a": [component] }));
+    return this.__memberCall("add", [component]);
   }
   remove(component) {
-    return __df.flame.decode(_app_host_.invoke("Flame.call", { "h": this.__h, "m": "remove", "a": [component] }));
+    return this.__memberCall("remove", [component]);
   }
   get children() {
-    return __df.flame.decode(_app_host_.invoke("Flame.get", { "h": this.__h, "p": "children" }));
+    return this.__memberGet("children");
   }
 }
 __df.flame.register("World", World);

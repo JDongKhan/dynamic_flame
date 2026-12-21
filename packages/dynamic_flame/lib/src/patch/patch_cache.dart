@@ -15,8 +15,10 @@ import 'patch_zip.dart';
 /// ApplicationSupport 目录），运行时会：
 /// - 在线拉取并应用成功后，把清单 + 全部模块原子写入
 ///   `<directory>/latest_patch.zip`；
-/// - 启动时若远程拉取失败（断网 / 服务未启动 / HTTP 错误 / 校验失败），
-///   自动回退加载该缓存补丁，保证离线也能启动游戏；
+/// - 启动检查更新时若远程 `buildId` 一致（无更新），直接加载该缓存补丁启动，
+///   不下载整包资源；
+/// - 若检查更新异常（断网 / 服务未启动 / HTTP 错误 / 协议或校验失败），
+///   跳过更新并提示，自动回退加载该缓存补丁，保证离线也能启动游戏；
 /// - 远程恢复后轮询会继续检查新版本，有新版本则热切换并覆盖缓存。
 abstract interface class PatchCache {
   Future<ResolvedPatch?> load();

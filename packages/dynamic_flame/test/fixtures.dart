@@ -110,6 +110,22 @@ class TestNativeHost implements FlameNativeHost {
   int get flameSizeHandle => registry.sizeHandle;
 
   @override
+  int handleCreate(String kind, String type, Object? args) =>
+      registry.createHandle(kind, type, args) as int;
+
+  @override
+  Object? handleCall(int handle, String member, Object? args) =>
+      registry.callHandle(handle, member, args);
+
+  @override
+  Object? handleGet(int handle, String property) =>
+      registry.getHandle(handle, property);
+
+  @override
+  void handleSet(int handle, String property, Object? value) =>
+      registry.setHandle(handle, property, value);
+
+  @override
   int flameCreate(String type, Object? args) => registry.create(type, args);
 
   @override
@@ -156,7 +172,7 @@ class TestRig {
     );
     FlameNative.bind(nativeHost);
     registerFlameCapabilityChannels(bridge, nativeHost: nativeHost);
-    registerFlameProxyChannels(bridge, nativeHost: nativeHost);
+    registerHandleChannels(bridge, nativeHost: nativeHost);
     hostMethods.forEach(bridge.registerHostMethod);
     engine = ScriptEngine(bridge: bridge, onError: errors.add);
   }
@@ -174,6 +190,22 @@ class TestRig {
   late final ScriptEngine engine;
   final List<String> errors = [];
 
+  /// 激活 JS 场景时传给 GameScene 的宿主上下文（与 ScriptPatchRuntime 一致）。
+  String get sceneHostJson => jsonEncode(<String, Object?>{
+        'world': <String, Object?>{
+          r'$ref': 'World',
+          'h': flameRegistry.worldHandle,
+        },
+        'camera': <String, Object?>{
+          r'$ref': 'CameraComponent',
+          'h': flameRegistry.cameraHandle,
+        },
+        'size': <String, Object?>{
+          r'$ref': 'Vector2',
+          'h': flameRegistry.sizeHandle,
+        },
+      });
+
   void dispose() {
     engine.dispose();
     hud.dispose();
@@ -181,8 +213,15 @@ class TestRig {
   }
 }
 
+/// 给测试模块表补上补丁运行时基线 `runtime.js`（与生成器产物一致）。
+Map<String, String> withRuntimeSupport(Map<String, String> modules) {
+  if (modules.containsKey('runtime.js')) return modules;
+  return <String, String>{'runtime.js': runtimeSupportJs, ...modules};
+}
+
 /// 组一份协议 1.1 的补丁文件表（manifest.json + 全部模块文件），用于
 /// MemoryPatchSource 或测试用可变补丁源。[modules] 是 模块相对路径 → ES module 文本。
+/// 自动补上 `runtime.js` 运行时基线（可用 [withRuntimeSupport] 自定义）。
 Map<String, String> buildPatchFiles({
   required String buildId,
   required String id,
@@ -193,17 +232,18 @@ Map<String, String> buildPatchFiles({
   String? overrideEntrySha,
 }) {
   String shaOf(String js) => sha256.convert(utf8.encode(js)).toString();
+  final allModules = withRuntimeSupport(modules);
   final manifestModules = <Map<String, dynamic>>[];
-  final paths = modules.keys.toList()..sort();
+  final paths = allModules.keys.toList()..sort();
   for (final path in paths) {
-    final js = modules[path]!;
+    final js = allModules[path]!;
     manifestModules.add({
       'path': path,
       'sha256': shaOf(js),
       'size': utf8.encode(js).length,
     });
   }
-  final entryJs = modules[file] ?? '';
+  final entryJs = allModules[file] ?? '';
   return {
     'manifest.json': jsonEncode({
       'protocol': protocol,
@@ -220,7 +260,7 @@ Map<String, String> buildPatchFiles({
       ],
       'modules': manifestModules,
     }),
-    ...modules,
+    ...allModules,
   };
 }
 

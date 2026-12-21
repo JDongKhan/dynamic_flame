@@ -39,14 +39,17 @@ class PatchIgnore {
 ///   就是 `Stage.spawn({sprite: 'player', x: 10})`，由方法体同步桥回宿主。
 ///   宿主注入类在 JS 里只保留「类 + 被标注的成员」，字段 / 其它方法 / import 不产出。
 /// - **顶层函数**：没有可承载的 JS 类，调用点改写为 `_app_host_.invoke(通道名, 载荷)`。
-/// - **类**（`@HostInjected('World') class World`）：Flame 命令式对象代理类。
-///   同名 JS 类继承 `__df.FlameProxy`；构造发 `Flame.create` 换回宿主句柄，getter /
-///   setter / 方法分别发 `Flame.get` / `Flame.set` / `Flame.call`，宿主在真实 Flame
-///   实例（`World` / `PositionComponent` / 宿主注册的 `SvgComponent` 等）上执行同名操作。
-/// - **实例 getter**（`GameScene.world`，`@HostInjected('Flame.world')`）：
-///   Dart 原生由宿主注入 `DynamicFlameGame` 的 world；JS 侧 `GameScene` 是手写
-///   基类，world getter 走 `__df.flame.getter("Flame.world")` 宿主通道；脚本内
-///   `world` 保持原名并翻译为 `this.world`。
+/// - **类**（`@HostInjected('World') class World`）：命令式对象代理类。
+///   同名 JS 类继承 `__df.FlameProxy`（再继承通用 `__df.HandleObject`），对象只持
+///   宿主句柄；构造发 `Handle.create`（`kind='flame'`）换回句柄，getter / setter /
+///   方法经基类 `__memberGet/__memberSet/__memberCall`（与 dynamic_flutter
+///   `JsHandleObject` 同约定）分派到通用 `Handle.get/set/call`，宿主 `HandleRegistry`
+///   按 kind 在真实实例（`World` / `PositionComponent` / 宿主注册的 `SvgComponent`
+///   等，或未来其他对象类别）上执行同名操作。
+/// - **实例 getter**（`GameScene.world` 等）：Dart 原生由宿主通过 `bindGame` 注入
+///   `DynamicFlameGame` 的代理对象；JS 侧 `GameScene` 是手写基类，world / camera /
+///   size 由激活时宿主上下文注入实例（实时代理）；脚本内 `world` 保持原名并
+///   翻译为 `this.world`。
 ///
 /// 实参载荷按调用点形态给（与 dynamic_flutter 同一约定）：纯位置 → 位置实参数组、
 /// 纯具名 → 具名对象、混合 → 具名对象 + `"@args"` 键装位置实参。宿主用

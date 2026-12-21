@@ -37,8 +37,10 @@ class ScriptSession {
   /// [moduleSources] 是补丁全量模块表（模块相对路径 → ES module 源码），
   /// 由 `ResolvedPatch.moduleSources` 提供；[entry.file] 是入口模块路径。
   /// [snapshotJson] 为空表示全新启动（restored = false）；非空表示从旧版本
-  /// 恢复状态（先回填字段，再置 restored = true 并调用 onLoad()/onMount()）。失败抛 [ScriptSessionException]，
-  /// 且当前活跃场景保持不变。
+  /// 恢复状态（先回填字段，再置 restored = true 并调用 onLoad()/onMount()）。
+  /// [hostJson] 是激活时注入 `GameScene.bindHost(host)` 的宿主上下文 JSON，
+  /// 包含 world / camera / size 的实时代理引用（`{"$ref": type, "h": handle}`）。
+  /// 失败抛 [ScriptSessionException]，且当前活跃场景保持不变。
   factory ScriptSession.load({
     required ScriptEngine engine,
     required String buildId,
@@ -46,6 +48,7 @@ class ScriptSession {
     required Map<String, String> moduleSources,
     required ErrorSink onError,
     String? snapshotJson,
+    String? hostJson,
   }) {
     final loader = ScriptModuleLoader(
       engine: engine,
@@ -60,7 +63,7 @@ class ScriptSession {
     final moduleKey = loader.moduleKeyOf(entry.file);
     final raw = engine.evaluate(
       '__df._activateScene(${jsonEncode(moduleKey)}, ${jsonEncode(entry.entry)}, '
-      '${jsonEncode(snapshotJson ?? '')})',
+      '${jsonEncode(snapshotJson ?? '')}, ${jsonEncode(hostJson ?? '')})',
       source: 'df_activate',
     );
     final decoded = jsonDecode(raw);

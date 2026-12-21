@@ -6,7 +6,7 @@
 /// - `__df._state.scene`：跨热更版本共享的当前场景槽位。
 ///
 /// 这里放所有“可随玩法一起升级”的运行时能力：Flame 对象代理、`df.flame`、
-/// `gameHost`、集合/数值原语、`_activateScene / tick / snapshot / stop`。
+/// 宿主上下文注入、集合/数值原语、`_activateScene / tick / snapshot / stop`。
 /// 生成器会把它拼到每个补丁的 `runtime.js` 顶部（在框架类定义之前），
 /// 因此同一 buildId 只执行一次（模块注册表防重），新 buildId 会整体替换这层
 /// 运行时实现，而 `_state.scene` 仍与原版本共享，保证旧场景可正常清理。
@@ -19,24 +19,38 @@ const String runtimeSupportJs = r'''
   }
   var shared = df._state;
 
-  // ---- Flame 命令式对象代理（世界 / 组件 ↔ 宿主真实实例） ----
-  // 生成的代理类（class World extends __df.FlameProxy）构造时把类型与参数发给
-  // 宿主 Flame.create 换回句柄；成员访问走 Flame.call/get/set，宿主在真实 Flame
-  // 对象上执行同名操作。返回的对象引用 `{ $ref: type, h: handle }` 由 decode 还原
-  // 成对应的代理类实例（Object.create(proto) 包装已有句柄，不重复创建）。
-  df.FlameProxy = class FlameProxy {
-    constructor(typeOrInit, payload) {
-      var type;
-      var args;
-      if (typeOrInit && typeOrInit.__flameInit === true) {
-        type = typeOrInit.type;
-        args = typeOrInit.payload;
-      } else {
-        type = typeOrInit;
-        args = payload === undefined ? {} : payload;
-      }
+  // ---- 通用跨端 HandleObject（对应 dynamic_flutter 的 JsHandleObject） ----
+  // 任何需要两端关联的对象都继承 __df.HandleObject：实例只持宿主句柄 __h，
+  // 构造时把 (kind, type, args) 交给宿主 Handle.create 换回句柄；成员访问统一
+  // 走 Handle.call/get/set，宿主 HandleRegistry 按 kind 分派到真实对象执行同名
+  // 操作。Flame 对象是内置的 kind='flame' 子类（__df.FlameProxy）。
+  df.HandleObject = class HandleObject {
+    constructor(kind, type, payload) {
+      this.__k = kind;
       this.__t = type;
-      this.__h = _app_host_.invoke("Flame.create", { "type": type, "args": args });
+      this.__h = _app_host_.invoke("Handle.create", {
+        "kind": kind,
+        "type": type,
+        "args": payload === undefined ? {} : payload
+      });
+    }
+
+    __memberCall(method, args) {
+      return df.handles.decode(_app_host_.invoke("Handle.call", {
+        "h": this.__h, "m": method, "a": args || []
+      }));
+    }
+
+    __memberGet(name) {
+      return df.handles.decode(_app_host_.invoke("Handle.get", {
+        "h": this.__h, "p": name
+      }));
+    }
+
+    __memberSet(name, value) {
+      _app_host_.invoke("Handle.set", {
+        "h": this.__h, "p": name, "v": value
+      });
     }
 
     toJSON() {
@@ -48,6 +62,23 @@ const String runtimeSupportJs = r'''
     }
   };
 
+  // Flame 命令式对象代理基类：继承通用 HandleObject，构造时以 kind='flame'
+  // 向宿主换回真实 Flame 对象的句柄。
+  df.FlameProxy = class FlameProxy extends df.HandleObject {
+    constructor(typeOrInit, payload) {
+      var type;
+      var args;
+      if (typeOrInit && typeOrInit.__flameInit === true) {
+        type = typeOrInit.type;
+        args = typeOrInit.payload;
+      } else {
+        type = typeOrInit;
+        args = payload === undefined ? {} : payload;
+      }
+      super("flame", type, args);
+    }
+  };
+
   df.FlameProxy.__init = function (type, payload) {
     return { __flameInit: true, type: type, payload: payload };
   };
@@ -56,19 +87,27 @@ const String runtimeSupportJs = r'''
     return !!(value && value.__flameInit === true);
   };
 
-  var flameClasses = {};
+  // 代理类注册表跨热更版本共享：新版本 runtime.js 加载后、但新版本脚本尚未
+  // 成功激活（例如模块 import 失败）时，旧场景仍可按原类表解码返回值继续运行；
+  // 新版本类模块随后按同名覆盖注册即可升级类实现。所有 HandleObject 子类统一
+  // 注册到这里（Flame 对象也通过 __df.flame.register 委托进来）。
+  var handleClasses = shared.handleClasses || shared.flameClasses;
+  if (!handleClasses) {
+    handleClasses = {};
+  }
+  shared.handleClasses = handleClasses;
+  shared.flameClasses = handleClasses;
   var flameGetterCache = {};
 
-  df.flame = {
+  var handles = {
     register: function (type, cls) {
-      flameClasses[type] = cls;
-      flameGetterCache = {};
+      handleClasses[type] = cls;
     },
 
     wrap: function (type, handle) {
-      var cls = flameClasses[type];
+      var cls = handleClasses[type];
       if (!cls) {
-        throw new Error('未加载 Flame 代理类: ' + type + '（脚本未引用该类型）');
+        throw new Error('未加载代理类: ' + type + '（脚本未引用该类型）');
       }
       var obj = Object.create(cls.prototype);
       obj.__t = type;
@@ -85,7 +124,7 @@ const String runtimeSupportJs = r'''
       }
       if (typeof value === 'object') {
         if (typeof value.$ref === 'string' && typeof value.h === 'number') {
-          return df.flame.wrap(value.$ref, value.h);
+          return handles.wrap(value.$ref, value.h);
         }
         var out = {};
         var keys = Object.keys(value);
@@ -95,45 +134,39 @@ const String runtimeSupportJs = r'''
         return out;
       }
       return value;
+    }
+  };
+  df.handles = handles;
+
+  var flame = {
+    register: function (type, cls) {
+      handles.register(type, cls);
+      flameGetterCache = {};
+    },
+
+    wrap: function (type, handle) {
+      return handles.wrap(type, handle);
+    },
+
+    decode: function decode(value) {
+      return handles.decode(value);
     },
 
     getter: function (channel) {
       if (!Object.prototype.hasOwnProperty.call(flameGetterCache, channel)) {
-        flameGetterCache[channel] = df.flame.decode(_app_host_.invoke(channel, []));
+        flameGetterCache[channel] = handles.decode(_app_host_.invoke(channel, []));
       }
       return flameGetterCache[channel];
     }
   };
+  df.flame = flame;
 
-  // JS runtime 注入给 GameScene 的宿主对象集合（对应 DynamicFlameGame 的对象）。
-  // 每个属性都是 HostInjected getter：访问时经唯一宿主出口发给当前游戏宿主；
-  // 后续宿主对象（camera / input 等）在这里补充 getter 即可。
-  var gameHost = {
-    get world() {
-      return df.flame.getter("Flame.world");
-    },
-    get camera() {
-      return df.flame.getter("Flame.camera");
-    },
-    get size() {
-      return df.flame.getter("Flame.size");
-    },
-    get children() {
-      return df.flame.decode(_app_host_.invoke("Game.children", []));
-    },
-    add: function (component) {
-      _app_host_.invoke("Game.add", [component]);
-    },
-    addAll: function (components) {
-      _app_host_.invoke("Game.addAll", [components]);
-    },
-    remove: function (component) {
-      _app_host_.invoke("Game.remove", [component]);
-    },
-    removeAll: function (components) {
-      _app_host_.invoke("Game.removeAll", [components]);
-    }
-  };
+  // GameScene 的 world / camera / size 不再经宿主 getter 临时拉取：
+  // `_activateScene` 在实例化入口类时，把宿主传入的上下文（指向真实 Flame 对象的
+  // 实时代理句柄）解码后通过 `bindHost(host)` 注入实例；后续属性读写仍走
+  // Handle.get/set 落到活的 Flame 对象，因此数据始终实时。
+  // `children / add / addAll / remove / removeAll` 属于动态操作，直接由 JS 版
+  // GameScene 的方法/取值器经唯一宿主出口 `_app_host_.invoke("Game.*")` 调用。
 
   // ---- 集合 / 数值原语（Dart 语义 → JS） ----
   df.addAll = function (list, items) {
@@ -226,20 +259,51 @@ const String runtimeSupportJs = r'''
   // 2) 实例化入口类、回填快照（restored 由运行时维护，不进入快照）、设置
   //    inst.restored、调用 onLoad() + onMount()；失败同样保持旧场景不变；
   // 3) 全部成功后才替换 shared.scene，并回调旧场景 onRemove() / onDispose()。
-  df._activateScene = function (moduleKey, entryName, snapshotJson) {
+  df._activateScene = function (moduleKey, entryName, snapshotJson, hostJson) {
     var exports = df._module(moduleKey);
     var Cls = exports ? exports[entryName] : null;
     if (typeof Cls !== 'function') {
       return JSON.stringify({ ok: false, error: '入口类未导出: ' + entryName });
     }
+    // 宿主上下文：Dart 侧在激活场景时一次性传入 world / camera / size 的引用
+    // （`{$ref, h}` 指向真实 Flame 对象）。这里按属性惰性解码为实时代理并缓存：
+    // 脚本 import 了对应 Flame 类时首次访问即得到代理对象，之后读写继续经
+    // Handle.get/set（kind='flame'）落到活对象（实时）；脚本未引用该类且未访问时也不会阻塞启动。
+    var host = {};
+    if (hostJson != null && hostJson !== '') {
+      try {
+        var hostRaw = JSON.parse(hostJson) || {};
+        ['world', 'camera', 'size'].forEach(function (key) {
+          if (hostRaw[key] === undefined) return;
+          var decoded = false;
+          var cached;
+          Object.defineProperty(host, key, {
+            enumerable: true,
+            get: function () {
+              if (!decoded) {
+                cached = df.handles.decode(hostRaw[key]);
+                decoded = true;
+              }
+              return cached;
+            }
+          });
+        });
+      } catch (e4) {
+        return JSON.stringify({ ok: false, error: '宿主上下文解析失败: ' + errText(e4) });
+      }
+    }
     var inst;
     var restored = false;
     try {
       inst = new Cls();
+      // 在 onLoad 前绑定宿主上下文，不进入状态快照。
+      if (typeof inst.bindHost === "function") {
+        inst.bindHost(host);
+      }
       if (snapshotJson != null && snapshotJson !== '' && snapshotJson !== '{}') {
         var state = JSON.parse(snapshotJson);
-        if (df.flame && typeof df.flame.decode === 'function') {
-          state = df.flame.decode(state);
+        if (df.handles && typeof df.handles.decode === 'function') {
+          state = df.handles.decode(state);
         }
         var keys = Object.keys(state);
         for (var i = 0; i < keys.length; i++) {
@@ -248,9 +312,6 @@ const String runtimeSupportJs = r'''
           }
         }
         restored = true;
-      }
-      if (typeof inst.bindHost === "function") {
-        inst.bindHost(gameHost);
       }
       inst.restored = restored;
       if (typeof inst.onLoad === 'function') {
