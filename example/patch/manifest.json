@@ -1,14 +1,14 @@
 {
   "protocol": "1.1",
-  "buildId": "f313686b9d45",
+  "buildId": "be954bb26c66",
   "generator": "dynamic_flame_generator 0.1.0",
   "scripts": [
     {
       "id": "shooter_scene",
       "entry": "ShooterScene",
       "file": "scripts/shooter_scene.js",
-      "sha256": "3beccb53f5b332fd089fb416b978cffb1811125a2cc2c145482241615c7f285a",
-      "size": 7438
+      "sha256": "5e528a976322a0d80358c11bc04d9c7b2ab6474b366f1fd401aa4cc59498cae0",
+      "size": 7436
     }
   ],
   "modules": [
@@ -24,8 +24,8 @@
     },
     {
       "path": "runtime.js",
-      "sha256": "cc047f5edf30436f8697e355f298af3f799b64f8d52ad28a70d6cbff04847397",
-      "size": 1958
+      "sha256": "4816f93fe67e231528895eae79a8404699c881cff8463350eadad54625ce3d0f",
+      "size": 1956
     },
     {
       "path": "scripts/model/config.js",
@@ -39,8 +39,8 @@
     },
     {
       "path": "scripts/shooter_scene.js",
-      "sha256": "3beccb53f5b332fd089fb416b978cffb1811125a2cc2c145482241615c7f285a",
-      "size": 7438
+      "sha256": "5e528a976322a0d80358c11bc04d9c7b2ab6474b366f1fd401aa4cc59498cae0",
+      "size": 7436
     }
   ]
 }
