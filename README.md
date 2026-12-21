@@ -1,11 +1,11 @@
 # dynamic_flame
 
-基于 [Flame](https://flame-engine.org/) 的 **游戏玩法逻辑热更新框架**（v1：JS 脚本版），设计原则与 [dynamic_flutter](../dynamic_flutter) 一致：
+基于 [Flame](https://flame-engine.org/) 的 **游戏玩法逻辑热更新框架**（v1：JS 脚本版），设计原则沿用 [dynamic_flutter](https://github.com/JDongKhan/dynamic_flutter)：
 
 - **1:1 翻译**：玩法逻辑用普通 Dart 写，`dynamic_flame_generator` 把它一比一翻译成**同名 JS 类**（类名、字段、方法、语句原样），发布为可下载的补丁包；渲染管线、游戏循环、通用 Flame 对象访问（world / 组件 / 输入 / HUD）留在 Flutter + Flame 宿主，玩法、角色配置、外观参数与轨迹逻辑全部随补丁热更，宿主基座长期不变。
 - **模块组织与 dynamic_flutter 一致**：一个 Dart 源文件 = 一个同名 ES module（镜像目录），跨文件用 Dart 原生 `import` / `import ... as p` / `export '...';` 关联，翻译后分别对应相对路径 `import { A } from './rel.js'`、`import * as p`、`export { A } from` 桶文件；能力类按归属由补丁根 `flame.js`（Flame 对象代理）与 `runtime.js`（`GameScript` 等自定义框架类）导出。
-- **同一个类，两种运行方式**：通用能力（`Input` / `Hud` / `View`）、Flame 命令式对象代理（`World` / `Component` / `PositionComponent` / `ShapeComponent` / `SvgComponent` / `GameScript.world`）以及 `@PatchEntry` 脚本类都是普通 Dart 类——既可以在 Dart 原生侧直接运行（`DynamicFlameGame(runtime: NativeSceneRuntime(...))`，走同一套宿主能力），也可以翻译成 JS 被热更新动态加载。两者行为一致（`example/test/example_flow_test.dart` 有原生 vs JS 60 帧一致性回归）。
-- **命令式 Flame 对象映射（引擎只暴露通用对象访问）**：玩法直接操作 `world` 与组件，宿主不再内置 `kSpriteTheme` / 精灵键表。角色外观由热更脚本里的配置驱动：玩家在示例中直接使用 `SvgComponent(filename: 'player.svg', ...)`（资源由宿主启动前预加载并注册工厂），敌/弹使用 `ShapeComponent(shape: ..., color: ..., width: ..., height: ...)`（圆/圆角矩形/三角/菱形等通用绘制图元）；新增敌人/子弹类型、不同伤害、不同轨迹只需要改补丁里的配置和逻辑。JS 侧代理对象（`__df.FlameProxy` 子类）只持句柄；Dart 侧 `FlameProxyRegistry` 维护句柄 ↔ 真实 Flame 实例的双向映射，JS 的构造 / 方法 / 属性读写作为 `Flame.create/call/get/set` 操作同步回放宿主同名操作，返回值按类型还原成代理类；`flame_svg` 等外部组件包通过 `game.flameRegistry.registerType(...)` 注册工厂即可接入（核心不硬依赖）。
+- **同一个类，两种运行方式**：通用能力（`Input` / `Hud` / `View`）、Flame 命令式对象代理（`World` / `Component` / `PositionComponent` / `ShapeComponent` / `GameScript.world`）以及 `@PatchEntry` 脚本类都是普通 Dart 类——既可以在 Dart 原生侧直接运行（`DynamicFlameGame(runtime: NativeSceneRuntime(...))`，走同一套宿主能力），也可以翻译成 JS 被热更新动态加载。两者行为一致（`example/test/example_flow_test.dart` 有原生 vs JS 60 帧一致性回归）。
+- **命令式 Flame 对象映射（引擎只暴露通用对象访问）**：玩法直接操作 `world` 与组件，宿主不再内置 `kSpriteTheme` / 精灵键表。角色外观由热更脚本里的配置驱动：玩家在示例中直接使用 `SvgComponent(filename: 'player.svg', ...)`（资源由宿主启动前预加载并注册工厂），敌/弹使用 `ShapeComponent(shape: ..., color: ..., width: ..., height: ...)`（圆/圆角矩形/三角/菱形等通用绘制图元）；新增敌人/子弹类型、不同伤害、不同轨迹只需要改补丁里的配置和逻辑。JS 侧代理对象（`__df.FlameProxy` 子类）只持句柄；Dart 侧 `FlameProxyRegistry` 维护句柄 ↔ 真实 Flame 实例的双向映射，JS 的构造 / 方法 / 属性读写作为 `Flame.create/call/get/set` 操作同步回放宿主同名操作，返回值按类型还原成代理类；`flame_svg` 等外部组件包通过 `game.flameRegistry.registerType(...)` 注册工厂即可接入（核心不硬依赖）；其 JS 代理（如 `SvgComponent`）由宿主工程放在 `example/js/flame_svg.js`，构建时原样拷贝到补丁 `packages/flame_svg.js`。
 - **只有 3 个注解**，命名与 dynamic_flutter 完全一致：`@PatchEntry([name])`、`@PatchIgnore()`、`@HostInjected([name])`（类 = 对象代理类，实例 getter = `GameScript.world`，方法/函数 = 宿主通道）。
 - **热更新**：拉取并校验新补丁（协议版本 + sha256）→ 取旧脚本字段快照 → 新脚本回填快照、`restored = true` 并调用 `onLoad()` / `onMount()` → 成功才切换（失败保持旧版本继续运行）→ 脚本创建的 Flame 组件以 `$ref` 句柄保留，已有敌人的血量/位置和角色进度全部保留，伤害/轨迹/配置从新补丁配置读取。
 
@@ -17,9 +17,9 @@
 | --- | --- |
 | `packages/dynamic_flame_annotations` | 3 个注解：`@PatchEntry([name])`、`@PatchIgnore()`、`@HostInjected([name])` |
 | `packages/dynamic_flame_script` | 双用脚本 API（原生可执行 + 可翻译）：`GameScript`、`Input`、`Hud`、`View`，以及宿主能力绑定 `FlameNative` / `FlameNativeHost`；`flame.dart` 提供 Flame 命令式对象代理（`world` / `World` / `Component` / `PositionComponent` / `ShapeComponent` / `SvgComponent`）；旧 `Stage` 仅保留兼容 |
-| `packages/dynamic_flame_generator` | 构建期：Dart→JS 模块化翻译器（一源文件一 ES module）+ 补丁构建 CLI（`bin/build_patch.dart`） |
+| `packages/dynamic_flame_generator` | 构建期：Dart→JS 模块化翻译器（一源文件一 ES module）+ 补丁构建 CLI（`bin/build_patch.dart`）；产物目录与 zip 打包，`--js` 把宿主 `js/**.js` 原样拷贝为 `packages/**.js` |
 | `packages/dynamic_flame` | 运行时：`DynamicFlameGame` Flame 宿主外壳 + 抽象运行时生命周期 `DynamicFlameRuntime`（`ScriptPatchRuntime` JS 热更 / `NativeSceneRuntime` Dart 原生）；补丁清单（协议 1.1，`modules[]`）/校验、ES module 加载器 `ScriptModuleLoader`、JS 引擎与会话、宿主方法桥 `HostBridge`、Flame 能力通道与对象代理注册表 `FlameProxyRegistry`、`NativeSceneRunner`、`DynamicFlameView` |
-| `example` | 示例游戏：Flame 射击游戏（480×800 逻辑视口，形状组件 + `SvgComponent` 玩家）；外观/伤害/血量/轨迹全部在 `lib/scripts/model/config.dart` 配置并随补丁热更；`example/lib` 对应唯一的 `example/patch/` 目录并打成 `example/patch.zip`；本地 Dart 补丁服务 `example/tool/patch_server.dart`（默认 8765 端口）下发 zip，App 默认轮询拉取热更 |
+| `example` | 示例游戏：Flame 射击游戏（480×800 逻辑视口，形状组件 + `SvgComponent` 玩家）；外观/伤害/血量/轨迹全部在 `lib/scripts/model/config.dart` 配置并随补丁热更；`example/js/flame_svg.js` 为宿主维护的三方库 JS；`example/lib` 对应唯一的 `example/patch/` 目录并打成 `example/patch.zip`；本地 Dart 补丁服务 `example/tool/patch_server.dart`（默认 8765 端口）下发 zip，App 默认轮询拉取热更并带本地缓存离线回退；仓库根 `run_demo.sh` 一键跑完整流程 |
 | `docs/architecture.md` | 架构设计、补丁格式、热切换算法、宿主通道与能力清单、已知限制 |
 | `docs/dart2js-rules.md` | Dart 子集 → JS 翻译规则手册（唯一语法真相）+ 状态快照契约 |
 
@@ -44,7 +44,10 @@ dart run example/tool/patch_server.dart
 # 4) 运行 demo（默认从 http://127.0.0.1:8765/patch/dynamic_flame_example.zip 拉取并每秒轮询）
 cd example && flutter run -d macos
 #    可用 --dart-define=DF_PATCH_URL=<url> 覆盖接口，或 DF_PATCH_DIR=<dir> 改为轮询本地目录
+#    可用 DF_PORT=8766 ./run_demo.sh 换端口（脚本会先结束该端口占用进程再启动服务）
 ```
+
+启动成功一次后，App 会把当前有效补丁写入 ApplicationSupport 下的 `dynamic_flame_patch_cache/latest_patch.zip`；之后即使补丁服务未启动/断网，再次运行 `cd example && flutter run -d macos` 也会自动回退本地缓存启动（状态栏显示「本地缓存」），服务恢复并发布新 `buildId` 后仍会热切换并覆盖缓存。
 
 热更新演示（通过接口下发 zip）：
 
@@ -170,7 +173,7 @@ registerFlameSvgTypes(game.flameRegistry, svgs); // 脚本里 filename: 'player.
 // });
 ```
 
-内置代理：`world`（`add/remove/children`）、`Component`（`priority / setPriority / removeFromParent`）、`PositionComponent`（`x/y/width/height/angle` 与 `moveTo/resize/setAngle`）、`ShapeComponent`（数据驱动形状 `shape/color/alpha` + 几何参数）、`SvgComponent`（继承 `PositionComponent`，构造参数 `filename` + 几何参数）。其它组件包只需在宿主侧注册工厂，脚本侧写同名代理类即可扩展。
+内置代理：`world`（`add/remove/children`）、`Component`（`priority / setPriority / removeFromParent`）、`PositionComponent`（`x/y/width/height/angle` 与 `moveTo/resize/setAngle`）、`ShapeComponent`（数据驱动形状 `shape/color/alpha` + 几何参数）。`SvgComponent` 属于三方能力：Dart 代理类保留在 `dynamic_flame_script/flame.dart` 供原生模式与类型检查使用，JS 类在 `example/js/flame_svg.js` 中手写（继承 `PositionComponent`，构造参数 `filename` + 几何参数）。其它组件包同样在宿主侧 `flameRegistry.registerType` 注册工厂，并在 `example/js/` 放同名 JS 类。
 
 多文件组织也完全按 Dart 来（示例里 `example/lib/scripts/model/entities.dart` 就是独立模型文件）：
 
@@ -195,7 +198,7 @@ export 'entities.dart';
 
 ```bash
 dart run packages/dynamic_flame_generator/bin/build_patch.dart \
-  --src <脚本 Dart 源码目录> --out <补丁产物目录> [--zip <zip 路径>]
+  --src <脚本 Dart 源码目录> --out <补丁产物目录> [--zip <zip 路径>] [--js <三方库 JS 目录>]
 ```
 
 产物：
@@ -302,5 +305,5 @@ cd example && flutter test
 - **单 JS 引擎**：`flutter_js` 的 JavaScriptCore 实现把 `sendMessage` 回调指针存在**静态字段**上，多个 runtime 并存时后创建的会覆盖前一个。因此 `DynamicFlameGame` 全生命周期只持有一个 `ScriptEngine`，热切换在同一引擎内以「暂存注册 → 原子替换场景」完成；同一进程不要同时运行多个 `DynamicFlameGame` 实例（测试/多场景需串行创建与释放）。
 - **v1 翻译子集**：只支持 `docs/dart2js-rules.md` 列出的 Dart 子集，遇到不支持的语法/导入会带源码位置报错，绝不静默降级。
 - **模块语义取舍**：跨模块顶层变量按值导入（非 live binding，需共享可变状态请用类静态字段）；循环 import 靠占位 + 成功后回填支持，但模块顶层初始化期不能使用循环依赖导出（方法调用期可用，加载时会打印警告）；`export * from`、`export default`、多行 import/export、动态 `import()` 不支持（报错）。模块命名空间按 `buildId` 常驻 JS 引擎，旧版本模块在引擎生命周期内不主动回收。
-- **渲染 / 代理范围**：新玩法通过 `ShapeComponent` 使用通用绘制图元（`circle / rect / triangle / diamond`，`shape/color/alpha/width/height` 均由热更配置传入），不再需要宿主 `kSpriteTheme`；Flame 对象代理内置 `World` / `Component` / `PositionComponent` / `ShapeComponent` / `SvgComponent`，覆盖 `world.add/remove/children`、几何属性、`moveTo/resize/setAngle`、优先级与 `removeFromParent`。旧 `Stage / EntityStore / SpriteStyle` 仅保留兼容入口。图片 / SVG 等外部组件包由宿主通过 `FlameProxyRegistry.registerType` 注册工厂；工厂是同步的，异步资源（如 `Svg.load`）需在启动场景前预加载并传入工厂闭包。
+- **渲染 / 代理范围**：新玩法通过 `ShapeComponent` 使用通用绘制图元（`circle / rect / triangle / diamond`，`shape/color/alpha/width/height` 均由热更配置传入），不再需要宿主 `kSpriteTheme`；Flame 对象代理内置 `World` / `Component` / `PositionComponent` / `ShapeComponent`（`SvgComponent` 等三方组件由宿主 `js/*.js` 提供），覆盖 `world.add/remove/children`、几何属性、`moveTo/resize/setAngle`、优先级与 `removeFromParent`。旧 `Stage / EntityStore / SpriteStyle` 仅保留兼容入口。图片 / SVG 等外部组件包由宿主通过 `FlameProxyRegistry.registerType` 注册工厂；工厂是同步的，异步资源（如 `Svg.load`）需在启动场景前预加载并传入工厂闭包。
 - **大整数**：JS number 是 IEEE-754 double，超过 2^53 的整数字面量/运算会丢精度（详见 `docs/dart2js-rules.md`）。
