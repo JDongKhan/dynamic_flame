@@ -8,6 +8,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:path/path.dart' as p;
+import 'package:dynamic_flame_script/dynamic_flame_script.dart' show runtimeSupportJs;
 
 import 'errors.dart';
 import 'host_binding.dart';
@@ -317,7 +318,7 @@ class ModuleTranslator {
     for (final el in classes.values) {
       if (coreModuleOfClass(el) == module) addClass(el);
     }
-    if (all.isEmpty) return null;
+    if (all.isEmpty && module != kRuntimeModule) return null;
 
     // 父类先于子类；GameScene 仍排最前，其余按类名稳定排序。
     final alpha = all.values.toList()
@@ -355,7 +356,7 @@ class ModuleTranslator {
       }
       owned.add(el);
     }
-    if (owned.isEmpty) return null;
+    if (owned.isEmpty && module != kRuntimeModule) return null;
 
     final sb = StringBuffer();
     sb.writeln('// dynamic_flame generated module — DO NOT EDIT.');
@@ -365,6 +366,13 @@ class ModuleTranslator {
     for (final target in cross.keys.toList()..sort()) {
       final names = cross[target]!.toList()..sort();
       sb.writeln("import { ${names.join(', ')} } from './$target';");
+    }
+    if (module == kRuntimeModule) {
+      // 运行时支撑代码（FlameProxy / df.flame / gameHost / 集合原语 /
+      // _activateScene 等）随 runtime.js 一起下发，可随补丁热更新；
+      // 同一 buildId 由模块注册表保证只执行一次。
+      sb.writeln(runtimeSupportJs.trimRight());
+      sb.writeln();
     }
     final emitter = ModuleTranslator._api(project);
     for (final el in owned) {

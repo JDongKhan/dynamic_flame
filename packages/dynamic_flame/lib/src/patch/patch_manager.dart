@@ -12,18 +12,27 @@ class PatchManager {
 
   PatchManager(this.source);
 
+  /// 轻量检查当前补丁清单（不拉取全量模块资源）；没有补丁时返回 null。
+  ///
+  /// 协议不兼容时抛 [PatchFormatException]；用于启动 / 轮询先比较 buildId，
+  /// 只有确实有新版本时才调用 [fetchCurrent] 下载并校验全部模块。
+  Future<PatchManifest?> fetchManifest() async {
+    final source = this.source;
+    final manifest = source is PatchUpdateChecker
+        ? await (source as PatchUpdateChecker).loadManifestForCheck()
+        : await source.loadManifest();
+    if (manifest == null) return null;
+    _ensureProtocolCompatible(manifest);
+    return manifest;
+  }
+
   /// 读取并校验当前补丁；没有任何补丁时返回 null。
   ///
   /// 任何校验失败都抛 [PatchFormatException]，不做降级加载。
   Future<ResolvedPatch?> fetchCurrent() async {
     final manifest = await source.loadManifest();
     if (manifest == null) return null;
-    if (!manifest.isProtocolCompatible) {
-      throw PatchFormatException(
-        '补丁协议不兼容：补丁 protocol=${manifest.protocol}，'
-        '运行时 protocol=$kRuntimeProtocolVersion',
-      );
-    }
+    _ensureProtocolCompatible(manifest);
     final sources = <String, String>{};
     for (final module in manifest.modules) {
       final js = await source.loadModule(module.path);
@@ -44,5 +53,14 @@ class PatchManager {
       sources[module.path] = js;
     }
     return ResolvedPatch(manifest: manifest, moduleSources: sources);
+  }
+
+  void _ensureProtocolCompatible(PatchManifest manifest) {
+    if (!manifest.isProtocolCompatible) {
+      throw PatchFormatException(
+        '补丁协议不兼容：补丁 protocol=${manifest.protocol}，'
+        '运行时 protocol=$kRuntimeProtocolVersion',
+      );
+    }
   }
 }

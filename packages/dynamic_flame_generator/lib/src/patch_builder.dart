@@ -276,24 +276,23 @@ class PatchBuilder {
     //    - runtime.js：自定义框架类（GameScene / Input / Hud / View / Stage）；
     //    - flame.js  ：Flame 对象代理（World / Component / PositionComponent / ShapeComponent）；
     //    宿主 js/ 提供的三方类不在此发射（只沿父类链补齐它们依赖的内建能力类）。
-    if (apiClasses.isNotEmpty) {
-      final externalClasses = thirdPartyClasses.keys.toSet();
-      for (final module in const [kRuntimeModule, kFlameModule]) {
-        final js = ModuleTranslator.renderCoreModule(
-          project: project,
-          module: module,
-          classes: apiClasses,
-          externalClasses: externalClasses,
+    //    runtime.js 始终产出：顶部带可热更的运行时支撑代码（runtimeSupportJs）。
+    final externalClasses = thirdPartyClasses.keys.toSet();
+    for (final module in const [kRuntimeModule, kFlameModule]) {
+      final js = ModuleTranslator.renderCoreModule(
+        project: project,
+        module: module,
+        classes: apiClasses,
+        externalClasses: externalClasses,
+      );
+      if (js != null) {
+        outputs[module] = ModuleOutput(
+          path: module,
+          source: module == kFlameModule
+              ? 'package:dynamic_flame_script/flame.dart'
+              : 'package:dynamic_flame_script (runtime.js)',
+          js: js,
         );
-        if (js != null) {
-          outputs[module] = ModuleOutput(
-            path: module,
-            source: module == kFlameModule
-                ? 'package:dynamic_flame_script/flame.dart'
-                : 'package:dynamic_flame_script (runtime.js)',
-            js: js,
-          );
-        }
       }
     }
 

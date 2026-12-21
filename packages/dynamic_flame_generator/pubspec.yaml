@@ -13,6 +13,8 @@ dependencies:
   crypto: ^3.0.7
   dynamic_flame_annotations:
     path: ../dynamic_flame_annotations
+  dynamic_flame_script:
+    path: ../dynamic_flame_script
   path: ^1.9.1
 
 dev_dependencies:

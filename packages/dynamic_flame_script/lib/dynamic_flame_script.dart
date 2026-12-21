@@ -11,5 +11,6 @@ export 'src/hud.dart';
 export 'src/input.dart';
 export 'src/native_host.dart';
 export 'src/game_scene.dart';
+export 'src/runtime_js.dart' show runtimeSupportJs;
 export 'src/stage.dart';
 export 'src/view.dart';

@@ -32,7 +32,10 @@ Map<String, String> decodePatchZip(
   for (final entry in archive) {
     if (!entry.isFile) continue;
     final name = entry.name;
-    if (name.isEmpty || name.contains('\\') || name.startsWith('/') || p.posix.isAbsolute(name)) {
+    if (name.isEmpty ||
+        name.contains('\\') ||
+        name.startsWith('/') ||
+        p.posix.isAbsolute(name)) {
       throw PatchFormatException('补丁 zip 含非法路径: "$name"');
     }
     final segments = name.split('/');
@@ -91,7 +94,7 @@ class ZipPatchSource implements PatchSource {
 /// 供 `PatchManager.fetchCurrent()` 校验大小与 sha256，`loadModule()` 读取本次
 /// 拉取快照里的模块文本。配合 `ScriptPatchRuntime.enableAutoReload()` 即可
 /// 通过业务服务端接口（zip 静态包 / CDN）实现热更新。
-class HttpZipPatchSource implements PatchSource {
+class HttpZipPatchSource implements PatchSource, PatchUpdateChecker {
   HttpZipPatchSource(
     this.zipUrl, {
     HttpClient Function()? clientFactory,
@@ -105,6 +108,58 @@ class HttpZipPatchSource implements PatchSource {
   final int maxZipBytes;
 
   Map<String, String>? _files;
+
+  /// 与 zip 同目录的松散清单地址（如 `/patch/dynamic_flame_example.zip` →
+  /// `/patch/manifest.json`），用于启动/轮询时的轻量更新检查。
+  Uri get manifestCheckUrl => zipUrl.resolve('manifest.json');
+
+  @override
+  Future<PatchManifest?> loadManifestForCheck() async {
+    final manifest = await _tryLoadSidecarManifest();
+    if (manifest != null) return manifest;
+    // 服务端只提供整包 zip（或同目录清单不是合法 manifest）时回退整包拉取。
+    return loadManifest();
+  }
+
+  Future<PatchManifest?> _tryLoadSidecarManifest() async {
+    final url = manifestCheckUrl;
+    final client = _clientFactory();
+    try {
+      final request = await client.getUrl(url).timeout(timeout);
+      request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+      final response = await request.close().timeout(timeout);
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>().catchError((_) {});
+        return null;
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response.timeout(timeout)) {
+        builder.add(chunk);
+        if (builder.length > 2 * 1024 * 1024) {
+          return null;
+        }
+      }
+      String text;
+      try {
+        text = utf8.decode(builder.takeBytes());
+      } on FormatException {
+        return null;
+      }
+      try {
+        return PatchManifest.parse(text);
+      } on PatchFormatException {
+        return null;
+      }
+    } on TimeoutException {
+      throw PatchFormatException('检查补丁更新超时：$url');
+    } on SocketException catch (e) {
+      throw PatchFormatException('检查补丁更新失败（$url）: ${e.message}');
+    } on HttpException catch (e) {
+      throw PatchFormatException('检查补丁更新失败（$url）: ${e.message}');
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   @override
   Future<PatchManifest?> loadManifest() async {

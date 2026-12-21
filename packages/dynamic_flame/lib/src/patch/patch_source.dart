@@ -14,6 +14,12 @@ abstract class PatchSource {
   Future<String> loadModule(String path);
 }
 
+/// 可选的轻量更新检查能力：只读清单、不下载全量模块资源。
+/// 未实现该接口的补丁源（内存 / 本地目录 / 资源源）直接复用 [PatchSource.loadManifest]。
+abstract interface class PatchUpdateChecker {
+  Future<PatchManifest?> loadManifestForCheck();
+}
+
 /// 本地目录补丁源（开发热更模式）：读取 `<dir>/manifest.json` 与模块文件
 /// （模块按清单里的相对路径落在子目录中，如 `<dir>/model/entities.js`）。
 class DirectoryPatchSource implements PatchSource {

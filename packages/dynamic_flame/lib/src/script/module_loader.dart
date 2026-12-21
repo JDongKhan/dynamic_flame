@@ -44,6 +44,10 @@ class ScriptModuleLoader {
 
   final Set<String> _loaded = {};
 
+  /// 补丁运行时基线模块名：先于入口及其依赖执行并安装 `__df.flame / tick /
+  /// snapshot / stop / _activateScene` 等能力（见生成器产物 runtime.js）。
+  static const String runtimeSupportModule = 'runtime.js';
+
   ScriptModuleLoader({
     required this.engine,
     required this.buildId,
@@ -55,7 +59,15 @@ class ScriptModuleLoader {
   String moduleKeyOf(String modulePath) => '$buildId/$modulePath';
 
   /// 递归加载 [entryModulePath] 及其全部依赖；失败抛 [ScriptSessionException]。
+  ///
+  /// 若补丁里带 [runtimeSupportModule]（`runtime.js`，正常产物都有），先加载它：
+  /// 让可热更的运行时支撑层先于 `flame.js` 与脚本类安装/替换；同一 buildId
+  /// 已就绪时由 JS 模块注册表拦截，不会重复执行（防重）。
   void ensureLoaded(String entryModulePath) {
+    if (entryModulePath != runtimeSupportModule &&
+        sources.containsKey(runtimeSupportModule)) {
+      _ensure(runtimeSupportModule, const <String>[]);
+    }
     _ensure(entryModulePath, const <String>[]);
   }
 
