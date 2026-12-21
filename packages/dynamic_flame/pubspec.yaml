@@ -1,0 +1,26 @@
+name: dynamic_flame
+description: "运行期：JS 引擎加载 Dart 翻译产物，驱动 Flame 游戏逻辑；实体/渲染留在宿主，支持保状态热切换。"
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^3.6.1
+  crypto: ^3.0.7
+  dynamic_flame_annotations:
+    path: ../dynamic_flame_annotations
+  dynamic_flame_script:
+    path: ../dynamic_flame_script
+  flame: ^1.38.2
+  flutter_js: ^0.8.7
+  path: ^1.9.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flame_test: ^2.2.0

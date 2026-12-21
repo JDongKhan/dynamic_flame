@@ -1,0 +1,19 @@
+name: dynamic_flame_generator
+description: "构建期：把 @HotScript 标注的 Dart 场景脚本静态翻译为等价 JS 模块 + 补丁清单（manifest.json）。"
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  analyzer: ^8.4.1
+  archive: ^3.6.1
+  crypto: ^3.0.7
+  dynamic_flame_annotations:
+    path: ../dynamic_flame_annotations
+  path: ^1.9.1
+
+dev_dependencies:
+  test: ^1.26.0

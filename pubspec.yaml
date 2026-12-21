@@ -1,0 +1,15 @@
+name: dynamic_flame_workspace
+description: "dynamic_flame：基于 Flame 的游戏逻辑热更新框架 monorepo 根包（注解 / 脚本 API / 生成器 / 运行时 / 示例）。"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+# Dart Pub Workspace：成员共享同一份 pubspec.lock 与 .dart_tool/。
+workspace:
+  - packages/dynamic_flame_annotations
+  - packages/dynamic_flame_script
+  - packages/dynamic_flame_generator
+  - packages/dynamic_flame
+  - example

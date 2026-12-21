@@ -1,0 +1,36 @@
+name: dynamic_flame_example
+description: "dynamic_flame 示例：Flame 射击游戏，玩法逻辑由 Dart 单源翻译为 JS，支持不重启热更新并保留进度。"
+publish_to: 'none'
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dynamic_flame:
+    path: ../packages/dynamic_flame
+  dynamic_flame_annotations:
+    path: ../packages/dynamic_flame_annotations
+  dynamic_flame_script:
+    path: ../packages/dynamic_flame_script
+  flame: ^1.38.2
+  path: ^1.9.1
+  flame_svg: ^2.0.0
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  # 单一 patch 目录（lib → patch）：清单 + 模块（含 scripts/ 子目录）
+  assets:
+    - assets/svg/
+    - patch/
+    - patch/packages/
+    - patch/scripts/
+    - patch/scripts/model/

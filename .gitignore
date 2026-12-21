@@ -1,0 +1,7 @@
+.DS_Store
+.dart_tool/
+build/
+example/build/
+example/.flutter-plugins-dependencies
+*.iml
+.idea/

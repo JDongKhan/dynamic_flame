@@ -1,0 +1,8 @@
+name: dynamic_flame_annotations
+description: "声明式注解：标记可燃热更的场景脚本与宿主 API 绑定。构建期元数据，运行期无行为。"
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.5

@@ -1,0 +1,87 @@
+/// 原生侧宿主能力接口 + 绑定入口。
+///
+/// `Stage` / `Input` / `Hud` / `View` 的 Dart 实现（也是被翻译成 JS 的同一份源码）
+/// 直接调用这里的方法；宿主（`DynamicFlameGame`）启动时绑定自己的实现，所以在
+/// Dart 里直接写 `Stage.spawn(...)` 就是「原生能力调用」。
+///
+/// 数值参数约定为 `num`：JS 只有 number 一种数字类型，跨桥后整数值会解成 int、
+/// 非整数解成 double，`num` 两种都能接住（需要小数时由实现侧 `.toDouble()`）。
+abstract class FlameNativeHost {
+  // ---- Stage ----
+  int spawn({
+    required String sprite,
+    num x,
+    num y,
+    num rotation,
+    num scale,
+    num alpha,
+    int layer,
+  });
+  void destroy(int id);
+  void moveTo(int id, num x, num y);
+  void setRotation(int id, num rotation);
+  void setScale(int id, num scale);
+  void setAlpha(int id, num alpha);
+  void setSprite(int id, String sprite);
+
+  // ---- Input ----
+  double get axisX;
+  double get axisY;
+  double get pointerX;
+  double get pointerY;
+  bool get pointerDown;
+  bool isKeyDown(String key);
+  bool isKeyTapped(String key);
+
+  // ---- Hud ----
+  void setScore(int score);
+  void setGameOver(bool over);
+  void setMessage(String text);
+
+  // ---- View ----
+  double get viewWidth;
+  double get viewHeight;
+
+  // ---- Flame 对象代理（world / Component / PositionComponent 等） ----
+  /// 当前游戏真实 `World` 的宿主句柄。
+  int get flameWorldHandle;
+
+  /// 创建代理对象（按 [type] 调宿主注册的工厂），返回句柄。
+  int flameCreate(String type, Object? args);
+
+  /// 调用代理对象的方法（[args] 沿用位置数组 / 具名对象 / `@args` 混合约定）。
+  Object? flameCall(int handle, String member, Object? args);
+
+  /// 读取代理对象属性；对象/组件引用按 `{"$ref": type, "h": handle}` 返回。
+  Object? flameGet(int handle, String property);
+
+  /// 写入代理对象属性。
+  void flameSet(int handle, String property, Object? value);
+}
+
+/// 原生能力绑定：宿主在运行期绑入 [FlameNativeHost] 实现。
+///
+/// 单进程同一时刻只有一个绑定（与单 JS 引擎约束一致）；[unbind] 只在当前绑定
+/// 就是传入的那个宿主时清空，避免旧游戏释放时误清新游戏的绑定。
+class FlameNative {
+  FlameNative._();
+
+  static FlameNativeHost? _host;
+
+  static bool get isBound => _host != null;
+
+  static FlameNativeHost get host =>
+      _host ??
+      (throw StateError(
+        'FlameNative 未绑定宿主：脚本 API 需要宿主实现。'
+        '请通过 DynamicFlameGame 运行，或先调用 FlameNative.bind(host)。',
+      ));
+
+  static void bind(FlameNativeHost host) {
+    _host = host;
+  }
+
+  static void unbind(FlameNativeHost host) {
+    if (identical(_host, host)) _host = null;
+  }
+}

@@ -1,0 +1,12 @@
+name: dynamic_flame_script
+description: "场景脚本 Dart API：游戏逻辑只依赖本包编写，构建期翻译为 JS 后由 dynamic_flame 运行时加载执行。"
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  dynamic_flame_annotations:
+    path: ../dynamic_flame_annotations
