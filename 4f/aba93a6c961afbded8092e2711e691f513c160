@@ -1,0 +1,54 @@
+README.md
+  h_7886559d21515a 7,19,108-118,163,232,236,304,307
+docs/architecture.md
+  h_7886559d21515a 7,51,69,87,287,325-326
+docs/dart2js-rules.md
+  h_7886559d21515a 11,34,59,260
+example/lib/scripts/shooter_scene.dart
+  h_7886559d21515a 43-44,72,154,159,202,211,214
+example/patch/flame.js
+  h_7886559d21515a 117-165
+example/patch/manifest.json
+  h_7886559d21515a 3,10-11,17-18,27-28,42-43
+example/patch/runtime.js
+  h_7886559d21515a 16,18,20-44
+example/patch/scripts/shooter_scene.js
+  h_7886559d21515a 3,5,35-36,54,108-109,136,138,140
+packages/dynamic_flame/lib/src/flame/flame_proxy_registry.dart
+  h_7886559d21515a 5,79-92,94-105,148-150,155-163,200-312,389-451,491-541,624-626,699-731
+packages/dynamic_flame/lib/src/game/dynamic_flame_game.dart
+  h_7886559d21515a 96-102,295-303
+packages/dynamic_flame/lib/src/runtime/native_scene_runtime.dart
+  h_7886559d21515a 2-3,34-38
+packages/dynamic_flame/lib/src/script/flame_capability_channels.dart
+  h_7886559d21515a 115-144
+packages/dynamic_flame/lib/src/script/native_scene_runner.dart
+  h_7886559d21515a 2-3,31-35
+packages/dynamic_flame/lib/src/script/script_bootstrap_js.dart
+  h_7886559d21515a 173-193
+packages/dynamic_flame/test/fixtures.dart
+  h_7886559d21515a 103-111,138-140,144-150,166-168
+packages/dynamic_flame/test/flame_proxy_test.dart
+  h_7886559d21515a 37,39,41-65,74-133,226,228,243-284,443-490,678-764
+packages/dynamic_flame_generator/lib/src/translator.dart
+  h_7886559d21515a 89,91,93-117,640-667,1673-1680,1684,1688,1692,1696,1770-1773,1778,1781-1792,1804-1810,1914-1919
+packages/dynamic_flame_generator/test/translator_test.dart
+  h_7886559d21515a 862-931,994,1009
+packages/dynamic_flame_script/lib/src/flame.dart
+  h_7886559d21515a 18-19,21-22,34,216-427,432-439,441-442,451-458,471
+packages/dynamic_flame_script/lib/src/game_scene.dart
+  h_7886559d21515a 6,25-26,36-47,64-141
+packages/dynamic_flame_script/lib/src/native_host.dart
+  h_7886559d21515a 49-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "4faba93a6c961afbded8092e2711e691f513c160",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
