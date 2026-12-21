@@ -259,8 +259,8 @@ void main() {
     expect(v1.moduleSources, contains('packages/flame_svg.js'));
     expect(v2.moduleSources, contains('packages/flame_svg.js'));
     expect(v1.moduleSources.keys, containsAll(['flame.js', 'runtime.js']));
-    expect(v1.moduleSources['flame.js'], isNot(contains('GameScript')));
-    expect(v1.moduleSources['runtime.js'], contains('export class GameScript'));
+    expect(v1.moduleSources['flame.js'], isNot(contains('GameScene')));
+    expect(v1.moduleSources['runtime.js'], contains('export class GameScene'));
     expect(
       v1.moduleSources['scripts/shooter_scene.js'],
       contains("from '../packages/flame_svg.js'"),

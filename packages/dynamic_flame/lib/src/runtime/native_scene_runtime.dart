@@ -3,15 +3,15 @@ import 'package:dynamic_flame_script/flame.dart' show worldFromHandle;
 
 import '../game/dynamic_flame_runtime.dart';
 
-/// Dart 原生场景运行时：直接驱动一个 [GameScript] 子类。
+/// Dart 原生场景运行时：直接驱动一个 [GameScene] 子类。
 ///
 /// 与 JS 补丁运行时共用同一套宿主能力（[DynamicFlameGameHost] → `FlameNative`），
-/// 同一个 `GameScript` 类既可以在 Dart 原生侧这样运行，也可以被生成器一比一
+/// 同一个 `GameScene` 类既可以在 Dart 原生侧这样运行，也可以被生成器一比一
 /// 翻译成 JS 后交给 [ScriptPatchRuntime] 动态加载。
 class NativeSceneRuntime extends DynamicFlameRuntime {
   NativeSceneRuntime(this.scene);
 
-  final GameScript scene;
+  final GameScene scene;
 
   bool _started = false;
   bool _disposed = false;
@@ -29,7 +29,7 @@ class NativeSceneRuntime extends DynamicFlameRuntime {
   Future<void> onLoad() async {
     if (_started || _disposed) return;
     try {
-      // 把 DynamicFlameGame 的 world 直接交给原生 GameScript。
+      // 把 DynamicFlameGame 的 world 直接交给原生 GameScene。
       scene.bindWorld(worldFromHandle(host.flameRegistry.worldHandle));
       scene.restored = false;
       await scene.onLoad();

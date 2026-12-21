@@ -3,7 +3,7 @@ import 'package:dynamic_flame_script/flame.dart' show worldFromHandle;
 
 import '../game/dynamic_flame_game.dart';
 
-/// 原生场景驱动：在 Dart VM 里直接运行一个 [GameScript] 子类。
+/// 原生场景驱动：在 Dart VM 里直接运行一个 [GameScene] 子类。
 ///
 /// 与 JS 热更脚本共用同一套宿主绑定（[FlameNative.host] 由 [DynamicFlameGame]
 /// 绑定）——同一个脚本类既可以这样原生运行，也可以被生成器按一比一原则翻译成
@@ -16,12 +16,12 @@ class NativeSceneRunner {
   NativeSceneRunner(this.game, this.scene);
 
   final DynamicFlameGame game;
-  final GameScript scene;
+  final GameScene scene;
 
   bool _started = false;
   bool get isRunning => _started;
 
-  /// 启动场景：设置 [GameScript.restored]，依次调用 `onLoad()`（等待完成）与 `onMount()`。
+  /// 启动场景：设置 [GameScene.restored]，依次调用 `onLoad()`（等待完成）与 `onMount()`。
   Future<void> start({bool restored = false}) async {
     if (_started) {
       throw StateError('原生场景已启动，不能重复 start');

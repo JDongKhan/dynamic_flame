@@ -13,7 +13,7 @@ const _svg = '''
 </svg>
 ''';
 
-class _SvgScene extends GameScript {
+class _SvgScene extends GameScene {
   df.SvgComponent? icon;
   double createdAtX = -1;
   double createdAtWidth = -1;

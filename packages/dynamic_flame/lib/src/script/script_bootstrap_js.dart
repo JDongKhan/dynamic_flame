@@ -4,7 +4,7 @@
 /// - `globalThis._app_host_.invoke(channel, payload)`：唯一的宿主调用出口，
 ///   `sendMessage('df_host', JSON)` 同步调用宿主注册的 Dart 方法并取回返回值。
 ///   被 `@HostInjected` 标注的类方法/顶层函数翻译后都落到这里；宿主注入类
-///   （GameScript / Stage / Input / Hud / View 等）由补丁根目录的 `runtime.js`（GameScript / Stage / Input / Hud / View）与 `flame.js`（Flame 对象代理）
+///   （GameScene / Stage / Input / Hud / View 等）由补丁根目录的 `runtime.js`（GameScene / Stage / Input / Hud / View）与 `flame.js`（Flame 对象代理）
 ///   模块导出同名 JS 类，运行时不再提供基线类。
 /// - **ES module 运行时**（模块文本由宿主 `module_loader.dart` 改写为脚本模式）：
 ///   - `__df._module(key)`：取（或创建）模块导出对象；模块加载完成时把 `export`
@@ -164,7 +164,7 @@ const String scriptBootstrapJs = r'''
     }
   };
 
-  // JS runtime 注入给 GameScript 的宿主对象集合（对应 DynamicFlameGame 的对象）。
+  // JS runtime 注入给 GameScene 的宿主对象集合（对应 DynamicFlameGame 的对象）。
   // 每个属性都是 HostInjected getter：访问时经唯一宿主出口发给当前游戏宿主；
   // 后续宿主对象（camera / input 等）在这里补充 getter 即可。
   var gameHost = {

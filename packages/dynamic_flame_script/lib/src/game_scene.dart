@@ -19,7 +19,7 @@ import 'flame.dart';
 /// 热更新时宿主会先取出旧脚本实例的全部可序列化字段作为状态快照，再创建新
 /// 实例、回填快照（[restored] 由运行时维护，不进入快照）并调用 `onLoad()`；
 /// 宿主侧实体保持不变，因此快照里保存的实体 id 在新脚本里继续有效。
-class GameScript {
+class GameScene {
   World? _world;
 
   /// 由宿主直接注入当前游戏的 `World` 代理（`DynamicFlameGame` 的 world）。
@@ -33,14 +33,14 @@ class GameScript {
   /// 当前游戏自己的 Flame `World` 代理。
   ///
   /// Dart 原生侧直接使用宿主通过 [bindWorld] 传入的 `DynamicFlameGame.world`；
-  /// JS 侧由手写的 JS `GameScript` 基类从 `this.__host.world` 获取
+  /// JS 侧由手写的 JS `GameScene` 基类从 `this.__host.world` 获取
   /// （`gameHost.world` 是走 `__df.flame.getter("Flame.world")` 的 HostInjected getter）。
   @HostInjected('Flame.world')
   World get world {
     final world = _world;
     if (world == null) {
       throw StateError(
-        'GameScript.world 尚未注入：请通过 DynamicFlameGame / NativeSceneRunner 启动脚本',
+        'GameScene.world 尚未注入：请通过 DynamicFlameGame / NativeSceneRunner 启动脚本',
       );
     }
     return world;

@@ -10,6 +10,6 @@ library;
 export 'src/hud.dart';
 export 'src/input.dart';
 export 'src/native_host.dart';
-export 'src/game_script.dart';
+export 'src/game_scene.dart';
 export 'src/stage.dart';
 export 'src/view.dart';

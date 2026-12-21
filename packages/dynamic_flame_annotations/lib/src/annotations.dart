@@ -11,7 +11,7 @@
 ///     JS 类名始终与 Dart 类名一致，不随 [name] 改变。
 ///
 /// 收集口径是**整个类**，不做字段/方法级标注：字段、构造函数、方法全部翻译。
-/// 被标注的类必须直接继承 `GameScript`，且每个脚本文件有且仅有一个入口类。
+/// 被标注的类必须直接继承 `GameScene`，且每个脚本文件有且仅有一个入口类。
 class PatchEntry {
   /// 脚本 id；null 表示取类名的 snake_case。
   final String? name;
@@ -43,8 +43,8 @@ class PatchIgnore {
 ///   同名 JS 类继承 `__df.FlameProxy`；构造发 `Flame.create` 换回宿主句柄，getter /
 ///   setter / 方法分别发 `Flame.get` / `Flame.set` / `Flame.call`，宿主在真实 Flame
 ///   实例（`World` / `PositionComponent` / 宿主注册的 `SvgComponent` 等）上执行同名操作。
-/// - **实例 getter**（`GameScript.world`，`@HostInjected('Flame.world')`）：
-///   Dart 原生由宿主注入 `DynamicFlameGame` 的 world；JS 侧 `GameScript` 是手写
+/// - **实例 getter**（`GameScene.world`，`@HostInjected('Flame.world')`）：
+///   Dart 原生由宿主注入 `DynamicFlameGame` 的 world；JS 侧 `GameScene` 是手写
 ///   基类，world getter 走 `__df.flame.getter("Flame.world")` 宿主通道；脚本内
 ///   `world` 保持原名并翻译为 `this.world`。
 ///

@@ -2,10 +2,10 @@
 // module: scripts/shooter_scene.js | source: scripts/shooter_scene.dart
 import { ShapeComponent, World } from '../flame.js';
 import { SvgComponent } from '../packages/flame_svg.js';
-import { GameScript, Hud, Input, View } from '../runtime.js';
+import { GameScene, Hud, Input, View } from '../runtime.js';
 import { GameConfig } from './model/config.js';
 import { Bullet, Enemy, clamp } from './model/entities.js';
-export class ShooterScene extends GameScript {
+export class ShooterScene extends GameScene {
   constructor() {
     super();
     this.bullets = [];

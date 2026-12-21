@@ -51,7 +51,7 @@ void main() {
     _write(src, 'ping_scene.dart', '''
 $_imports
 @PatchEntry()
-class PingScene extends GameScript {
+class PingScene extends GameScene {
   int count = 0;
 
   @override
@@ -90,10 +90,10 @@ class PingScene extends GameScript {
     // 一源文件 = 一个同名 ES module：公开声明 export，跨文件靠 import 关联
     expect(js, contains('// dynamic_flame generated module — DO NOT EDIT.'));
     expect(js, contains('// module: ping_scene.js | source: ping_scene.dart'));
-    expect(js, contains("import { GameScript, Hud, Input, Stage } from './runtime.js';"));
+    expect(js, contains("import { GameScene, Hud, Input, Stage } from './runtime.js';"));
     expect(js, isNot(contains('flame.js')), reason: '只用到框架能力类时不生成 flame.js');
-    expect(js, contains('export class PingScene extends GameScript'));
-    // GameScript 继承字段 restored 在脚本里应翻译为 this.restored（不能是裸标识符）
+    expect(js, contains('export class PingScene extends GameScene'));
+    // GameScene 继承字段 restored 在脚本里应翻译为 this.restored（不能是裸标识符）
     expect(js, contains('if (this.restored)'));
     // 旧的 entry 注册 / 宿主通道语法已完全移除
     expect(js, isNot(contains('__df.')));
@@ -127,7 +127,7 @@ class PingScene extends GameScript {
     expect(File(p.join(out.path, kFlameModule)).existsSync(), isFalse);
     final api = apiFile.readAsStringSync();
     expect(api, contains('// module: runtime.js | source: package:dynamic_flame_script (runtime.js)'));
-    expect(api, contains('export class GameScript'));
+    expect(api, contains('export class GameScene'));
     expect(api, contains('this.restored = false;'));
     expect(api, contains('onLoad()'));
     expect(api, contains('onMount()'));
@@ -137,7 +137,7 @@ class PingScene extends GameScript {
     expect(api, contains('export class Stage {'));
     expect(api, contains('export class Input {'));
     expect(api, contains('export class Hud {'));
-    expect(api.indexOf('export class GameScript'), lessThan(api.indexOf('export class Stage')));
+    expect(api.indexOf('export class GameScene'), lessThan(api.indexOf('export class Stage')));
     // 宿主注入成员：类/方法名/签名照常，只把方法体换成唯一出口
     expect(api, contains('static spawn(__o)'));
     expect(api, contains('return _app_host_.invoke("Stage.spawn", arguments.length ? arguments[0] : {});'));
@@ -150,7 +150,7 @@ class PingScene extends GameScript {
     expect(js, isNot(contains('__df.op(')));
     expect(js, isNot(contains('__df.get(')));
     expect(js, isNot(contains('__df.helper(')));
-    expect(js, isNot(contains('__df.GameScript')));
+    expect(js, isNot(contains('__df.GameScene')));
 
     // 多模块产物：runtime.js + ping_scene.js
     expect(result.modules.map((m) => m.path).toSet(), {kRuntimeModule, 'ping_scene.js'});
@@ -183,7 +183,7 @@ class PingScene extends GameScript {
     _write(src, 'my_scene.dart', '''
 $_imports
 @PatchEntry('custom_scene')
-class MyScene extends GameScript {
+class MyScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -193,14 +193,14 @@ class MyScene extends GameScript {
     expect(result.scripts.single.entry, 'MyScene');
     final js = File(p.join(out.path, 'my_scene.js')).readAsStringSync();
     expect(js, contains('// module: my_scene.js | source: my_scene.dart'));
-    expect(js, contains('export class MyScene extends GameScript'));
+    expect(js, contains('export class MyScene extends GameScene'));
     expect(js, isNot(contains('registerEntry')));
   });
 
   test('removes stale js files registered by previous manifest', () async {
     const body = '''
 @PatchEntry()
-class CLASS_NAME extends GameScript {
+class CLASS_NAME extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -236,7 +236,7 @@ double twice(double v) {
 }
 
 @PatchEntry()
-class AllApis extends GameScript {
+class AllApis extends GameScene {
   final List<Particle> parts = [];
   int id = 0;
 
@@ -277,10 +277,10 @@ class AllApis extends GameScript {
     final js = File(p.join(out.path, 'all_apis.js')).readAsStringSync();
     final api = File(p.join(out.path, kRuntimeModule)).readAsStringSync();
     expect(result.scripts.single.id, 'all_apis');
-    expect(js, contains('export class AllApis extends GameScript'));
+    expect(js, contains('export class AllApis extends GameScene'));
     expect(
       js,
-      contains("import { GameScript, Hud, Input, Stage, View } from './runtime.js';"),
+      contains("import { GameScene, Hud, Input, Stage, View } from './runtime.js';"),
     );
 
     // 每个宿主注入通道都出现在 runtime.js 里（能力类方法体 = 唯一出口）
@@ -319,7 +319,7 @@ class AllApis extends GameScript {
     expect(js, contains('export class Particle'));
     expect(js, contains('export function twice(v)'));
     expect(js, contains('((this.parts).length = 0)'));
-    // 能力类的普通成员（非宿主注入）不产出：GameScript 是普通类，Stage 等只有注入成员
+    // 能力类的普通成员（非宿主注入）不产出：GameScene 是普通类，Stage 等只有注入成员
     expect(js, isNot(contains('FlameNative')));
     expect(api, isNot(contains('FlameNative')));
   });
@@ -339,7 +339,7 @@ double lerp(double a, double b, {double t = 0.5}) => a + (b - a) * t;
 double opt(double a, [double b = 2]) => a + b;
 
 @PatchEntry()
-class NamedScene extends GameScript {
+class NamedScene extends GameScene {
   double v = lerp(1, 3, t: 0.25);
   Vec? p;
 
@@ -407,7 +407,7 @@ class Analytics {
 int nowMs() => 123;
 
 @PatchEntry()
-class HostScene extends GameScript {
+class HostScene extends GameScene {
   @override
   void update(double dt) {
     Analytics.track('tick', value: 3);
@@ -457,7 +457,7 @@ class NativeOnly {
 }
 
 @PatchEntry()
-class IgnoreScene extends GameScript {
+class IgnoreScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -465,7 +465,7 @@ class IgnoreScene extends GameScript {
     await PatchBuilder.build(srcDir: src.path, outDir: out.path);
     final js = File(p.join(out.path, 'ignore_scene.js')).readAsStringSync();
     expect(js, isNot(contains('NativeOnly')));
-    expect(js, contains('export class IgnoreScene extends GameScript'));
+    expect(js, contains('export class IgnoreScene extends GameScene'));
   });
 
   test('local imports become separate ES modules linked by relative import', () async {
@@ -479,7 +479,7 @@ $_imports
 import 'math_utils.dart';
 
 @PatchEntry()
-class LocalScene extends GameScript {
+class LocalScene extends GameScene {
   double v = 0;
 
   @override
@@ -494,7 +494,7 @@ class LocalScene extends GameScript {
     // 入口模块 import 依赖模块，不再内联
     expect(js, contains("import { triple } from './math_utils.js';"));
     expect(js, isNot(contains('function triple')));
-    expect(js, contains('export class LocalScene extends GameScript'));
+    expect(js, contains('export class LocalScene extends GameScene'));
     expect(util, contains('// module: math_utils.js | source: math_utils.dart'));
     expect(util, contains('export function triple(v)'));
     expect(util, isNot(contains('LocalScene')));
@@ -522,7 +522,7 @@ import 'package:dynamic_flame_script/dynamic_flame_script.dart' as df;
 import '../model/barrel.dart' as m;
 
 @PatchEntry()
-class MainScene extends df.GameScript {
+class MainScene extends df.GameScene {
   final m.Stats stats = m.Stats();
   double v = 0;
 
@@ -538,7 +538,7 @@ class MainScene extends df.GameScript {
     expect(main, contains('// module: scenes/main_scene.js | source: scenes/main_scene.dart'));
     expect(main, contains("import * as df from '../runtime.js';"));
     expect(main, contains("import * as m from '../model/barrel.js';"));
-    expect(main, contains('export class MainScene extends df.GameScript'));
+    expect(main, contains('export class MainScene extends df.GameScene'));
     expect(main, contains('new m.Stats()'));
     expect(main, contains('m.clamp01('));
     expect(main, contains('(df.Hud).setScore(this.stats.hp);'));
@@ -590,7 +590,7 @@ $_imports
 import 'shared/model.dart';
 
 @PatchEntry()
-class AScene extends GameScript {
+class AScene extends GameScene {
   @override
   void update(double dt) {
     Score.push(clockMs());
@@ -602,7 +602,7 @@ $_imports
 import 'shared/model.dart';
 
 @PatchEntry()
-class BScene extends GameScript {
+class BScene extends GameScene {
   @override
   void update(double dt) {
     Hud.setScore(clockMs());
@@ -627,7 +627,7 @@ class BScene extends GameScript {
     final a = File(p.join(out.path, 'a_scene.js')).readAsStringSync();
     // 顶层宿主函数没有 JS 载体，不产生 import；调用点直接走唯一宿主出口
     expect(a, contains("import { Score } from './shared/model.js';"));
-    expect(a, contains("import { GameScript } from './runtime.js';"));
+    expect(a, contains("import { GameScene } from './runtime.js';"));
     expect(a, contains('Score.push(_app_host_.invoke("util.clock", []));'));
     expect(a, contains('_app_host_.invoke("util.clock", [])'));
 
@@ -647,7 +647,7 @@ $_imports
 import 'shared/old.dart';
 
 @PatchEntry()
-class AScene extends GameScript {
+class AScene extends GameScene {
   final Old old = Old();
 
   @override
@@ -657,7 +657,7 @@ class AScene extends GameScript {
     _write(src, 'b_scene.dart', '''
 $_imports
 @PatchEntry()
-class BScene extends GameScript {
+class BScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -672,7 +672,7 @@ class BScene extends GameScript {
     _write(src, 'a_scene.dart', '''
 $_imports
 @PatchEntry()
-class AScene extends GameScript {
+class AScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -690,7 +690,7 @@ class AScene extends GameScript {
 $_imports
 part 'other.dart';
 @PatchEntry()
-class PartScene extends GameScript {
+class PartScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -707,7 +707,7 @@ class PartScene extends GameScript {
 import 'dart:io';
 $_imports
 @PatchEntry()
-class BadImport extends GameScript {
+class BadImport extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -724,7 +724,7 @@ class BadImport extends GameScript {
     final cases = <String, String>{
       'async_method': '''
 @PatchEntry()
-class AsyncScene extends GameScript {
+class AsyncScene extends GameScene {
   Future<void> load() async {}
   @override
   void update(double dt) {}
@@ -735,7 +735,7 @@ abstract class Base {
   void run();
 }
 @PatchEntry()
-class AbsScene extends GameScript {
+class AbsScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -745,7 +745,7 @@ class Box<T> {
   T? value;
 }
 @PatchEntry()
-class GenScene extends GameScript {
+class GenScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -756,7 +756,7 @@ class BadHost {
   void m() {}
 }
 @PatchEntry()
-class HostBadScene extends GameScript {
+class HostBadScene extends GameScene {
   @override
   void update(double dt) {}
 }
@@ -767,7 +767,7 @@ class Hidden {
   void run() {}
 }
 @PatchEntry()
-class IgnoreRefScene extends GameScript {
+class IgnoreRefScene extends GameScene {
   @override
   void onLoad() {
     final h = Hidden();
@@ -781,7 +781,7 @@ class IgnoreRefScene extends GameScript {
 @HostInjected('util.now')
 int nowMs() => 1;
 @PatchEntry()
-class HostFnValueScene extends GameScript {
+class HostFnValueScene extends GameScene {
   @override
   void update(double dt) {
     final f = nowMs;
@@ -828,7 +828,7 @@ class HostFnValueScene extends GameScript {
     _write(src, 'broken_scene.dart', '''
 $_imports
 @PatchEntry()
-class BrokenScene extends GameScript {
+class BrokenScene extends GameScene {
   @override
   void update(double dt) {
     final x = missingSymbol + 1;
@@ -844,7 +844,7 @@ class BrokenScene extends GameScript {
     );
   });
 
-  test('@PatchEntry class must directly extend GameScript', () async {
+  test('@PatchEntry class must directly extend GameScene', () async {
     _write(src, 'not_scene.dart', '''
 $_imports
 @PatchEntry()
@@ -855,7 +855,7 @@ class NotScene {
     await expectLater(
       PatchBuilder.build(srcDir: src.path, outDir: out.path),
       throwsA(isA<TranslationException>()
-          .having((e) => e.message, 'message', contains('必须直接继承 GameScript'))),
+          .having((e) => e.message, 'message', contains('必须直接继承 GameScene'))),
     );
   });
 
@@ -874,7 +874,7 @@ import 'package:dynamic_flame_script/dynamic_flame_script.dart';
 import 'package:dynamic_flame_script/flame.dart';
 
 @PatchEntry()
-class WorldScene extends GameScript {
+class WorldScene extends GameScene {
   PositionComponent? marker;
   int frames = 0;
 
@@ -902,7 +902,7 @@ class WorldScene extends GameScript {
     await PatchBuilder.build(srcDir: src.path, outDir: out.path);
     final js = File(p.join(out.path, 'world_scene.js')).readAsStringSync();
     // Flame 对象代理与自定义框架类拆成两个模块分别 import
-    expect(js, contains("import { GameScript } from './runtime.js';"));
+    expect(js, contains("import { GameScene } from './runtime.js';"));
     expect(js, contains("import { PositionComponent, World } from './flame.js';"));
     expect(js, contains('this.world.add(p)'));
     expect(js, isNot(contains('__df.flame.getter')));
@@ -916,14 +916,14 @@ class WorldScene extends GameScript {
     expect((manifest['modules'] as List).map((m) => (m as Map)['path']).toSet(),
         containsAll([kRuntimeModule, kFlameModule, 'world_scene.js']));
 
-    // runtime.js 只放自定义框架类（GameScript 手写基线）
+    // runtime.js 只放自定义框架类（GameScene 手写基线）
     expect(runtime, contains('// module: runtime.js | source: package:dynamic_flame_script (runtime.js)'));
-    expect(runtime, contains('export class GameScript'));
+    expect(runtime, contains('export class GameScene'));
     expect(runtime, contains('get world() {'));
     expect(runtime, contains('bindHost(host)'));
     expect(runtime, contains('return this.__host.world;'));
-    // JS 版 GameScript 是手写封装，不翻译 Dart 实现（StateError / Dart 注入字段等）
-    expect(runtime, isNot(contains('GameScriptHost')));
+    // JS 版 GameScene 是手写封装，不翻译 Dart 实现（StateError / Dart 注入字段等）
+    expect(runtime, isNot(contains('GameSceneHost')));
     expect(runtime, isNot(contains('StateError')));
     expect(runtime, isNot(contains('FlameProxy')));
     expect(runtime, isNot(contains('Flame.')));
@@ -931,7 +931,7 @@ class WorldScene extends GameScript {
 
     // flame.js 只放 Flame 框架代理类
     expect(flame, contains('// module: flame.js | source: package:dynamic_flame_script/flame.dart'));
-    expect(flame, isNot(contains('GameScript')));
+    expect(flame, isNot(contains('GameScene')));
     expect(flame, isNot(contains('Hud')));
     expect(flame, isNot(contains('Input')));
     expect(flame, isNot(contains('runtime.js')));
@@ -961,7 +961,7 @@ import 'package:dynamic_flame_script/dynamic_flame_script.dart';
 import 'package:dynamic_flame_script/flame.dart';
 
 @PatchEntry()
-class ShapeScene extends GameScript {
+class ShapeScene extends GameScene {
   ShapeComponent? actor;
   double opacity = 1;
 
@@ -997,7 +997,7 @@ class ShapeScene extends GameScript {
     await PatchBuilder.build(srcDir: src.path, outDir: out.path);
     final js = File(p.join(out.path, 'shape_scene.js')).readAsStringSync();
     expect(js, contains("import { ShapeComponent, World } from './flame.js';"));
-    expect(js, contains("import { GameScript } from './runtime.js';"));
+    expect(js, contains("import { GameScene } from './runtime.js';"));
     expect(js, contains('new ShapeComponent({'));
     expect(js, contains('"shape": "diamond"'));
     expect(js, contains('"color": 4291263999'));
@@ -1009,7 +1009,7 @@ class ShapeScene extends GameScript {
     expect(flame, contains('__df.flame.register("ShapeComponent", ShapeComponent);'));
     expect(flame, contains('_app_host_.invoke("Flame.get", { "h": this.__h, "p": "alpha" })'));
     expect(flame, contains('_app_host_.invoke("Flame.set", { "h": this.__h, "p": "shape", "v": value })'));
-    expect(flame, isNot(contains('GameScript')));
+    expect(flame, isNot(contains('GameScene')));
   });
 
   test('宿主 js/ 三方库：flame_svg.js 原样拷贝到 packages/，SvgComponent 改为 import 该模块', () async {
@@ -1034,7 +1034,7 @@ import 'package:dynamic_flame_script/dynamic_flame_script.dart';
 import 'package:dynamic_flame_script/flame.dart';
 
 @PatchEntry()
-class SvgScene extends GameScript {
+class SvgScene extends GameScene {
   @override
   void onLoad() {
     final svg = SvgComponent(filename: 'player.svg', x: 1, y: 2, width: 3, height: 4);
@@ -1063,13 +1063,13 @@ class SvgScene extends GameScript {
     final flame = File(p.join(out.path, kFlameModule)).readAsStringSync();
     final runtime = File(p.join(out.path, kRuntimeModule)).readAsStringSync();
     expect(flame, isNot(contains('class SvgComponent')));
-    // 三方 JS 自身 import 的父类仍由 flame.js 提供；GameScript 在 runtime.js
+    // 三方 JS 自身 import 的父类仍由 flame.js 提供；GameScene 在 runtime.js
     expect(flame, contains('export class PositionComponent extends Component'));
     expect(flame, contains('__df.flame.register("Component", Component);'));
-    expect(runtime, contains('export class GameScript'));
+    expect(runtime, contains('export class GameScene'));
     expect(runtime, isNot(contains('SvgComponent')));
     expect(scene, contains("import { World } from '../flame.js';"));
-    expect(scene, contains("import { GameScript } from '../runtime.js';"));
+    expect(scene, contains("import { GameScene } from '../runtime.js';"));
 
     final manifest = jsonDecode(
       File(p.join(out.path, 'manifest.json')).readAsStringSync(),

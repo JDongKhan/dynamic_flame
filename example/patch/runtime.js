@@ -1,6 +1,6 @@
 // dynamic_flame generated module — DO NOT EDIT.
 // module: runtime.js | source: package:dynamic_flame_script (runtime.js)
-export class GameScript {
+export class GameScene {
   constructor() {
     this.restored = false;
     // 宿主对象集合（JS runtime 在启动脚本前通过 bindHost 注入），不进入快照。
@@ -15,7 +15,7 @@ export class GameScript {
   }
   get world() {
     if (!this.__host) {
-      throw new Error("GameScript.world 尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
+      throw new Error("GameScene.world 尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
     }
     return this.__host.world;
   }

@@ -113,8 +113,8 @@ void main() {
 
   group('PatchManager + MemoryPatchSource', () {
     test('fetches and verifies all modules', () async {
-      const apiJs = 'export class GameScript {}';
-      const js = 'import { GameScript } from "./flame_api.js";\nexport class Scene extends GameScript {}';
+      const apiJs = 'export class GameScene {}';
+      const js = 'import { GameScene } from "./flame_api.js";\nexport class Scene extends GameScene {}';
       final manifest = _manifest(js: js);
       (manifest['modules'] as List).add(<String, dynamic>{
         'path': 'flame_api.js',

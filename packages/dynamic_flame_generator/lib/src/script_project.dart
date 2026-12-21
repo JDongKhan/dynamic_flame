@@ -111,11 +111,11 @@ class ScriptProject {
         if (entryAnn == null) continue;
         final superEl = decl.extendsClause?.superclass.element;
         if (superEl == null ||
-            superEl.name != 'GameScript' ||
+            superEl.name != 'GameScene' ||
             !isScriptApiElement(superEl)) {
           final loc = unit.lineInfo.getLocation(decl.offset);
           throw TranslationException(
-            '@PatchEntry 类 ${decl.name.lexeme} 必须直接继承 GameScript',
+            '@PatchEntry 类 ${decl.name.lexeme} 必须直接继承 GameScene',
             file: path,
             line: loc.lineNumber,
             column: loc.columnNumber,

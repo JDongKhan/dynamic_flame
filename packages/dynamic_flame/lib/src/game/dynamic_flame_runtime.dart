@@ -44,7 +44,7 @@ abstract interface class DynamicFlameGameHost {
 ///
 /// 具体实现：
 /// - JS 补丁热更：`ScriptPatchRuntime`（补丁拉取、JS 引擎、会话、热切换、轮询）；
-/// - Dart 原生实现：`NativeSceneRuntime`（直接驱动 `GameScript`）；
+/// - Dart 原生实现：`NativeSceneRuntime`（直接驱动 `GameScene`）；
 /// - 未来 Lua 等后端只需新增一个该类的子类，宿主 `DynamicFlameGame` 不变。
 abstract class DynamicFlameRuntime {
   DynamicFlameGameHost? _host;

@@ -8,7 +8,7 @@
 
 **一个 Dart 源文件 = 一个同名 JS 模块（ES module，镜像目录）**，与 dynamic_flutter 的模块组织方式一致：
 
-- 模块路径 = 源文件相对脚本源目录（`--src`）的 posix 路径，后缀 `.dart` → `.js`（保留子目录）：`scenes/main_scene.dart` → `scenes/main_scene.js`，`model/entities.dart` → `model/entities.js`。补丁包含从入口沿 `import` / `export` 可达的全部源文件对应的模块、补丁根 `runtime.js`（自定义框架类）+ `flame.js`（Flame 对象代理），以及宿主 `js/**.js` 原样拷贝的 `packages/**.js`；`world` 由 `runtime.js` 里手写的 `GameScript` 基类 getter 提供；
+- 模块路径 = 源文件相对脚本源目录（`--src`）的 posix 路径，后缀 `.dart` → `.js`（保留子目录）：`scenes/main_scene.dart` → `scenes/main_scene.js`，`model/entities.dart` → `model/entities.js`。补丁包含从入口沿 `import` / `export` 可达的全部源文件对应的模块、补丁根 `runtime.js`（自定义框架类）+ `flame.js`（Flame 对象代理），以及宿主 `js/**.js` 原样拷贝的 `packages/**.js`；`world` 由 `runtime.js` 里手写的 `GameScene` 基类 getter 提供；
 - 顶层**公开**声明（类、函数、顶层 `final`/`var`/`const` 变量，名字不以 `_` 开头）以 `export` 输出；私有（`_` 开头）声明不导出（其他文件也 import 不到，与 Dart 语义一致）；`@HostInjected` 顶层函数没有 JS 载体，不产出声明；
 - 每个模块头部固定两行注释：
   ```js
@@ -17,10 +17,10 @@
   ```
 - 跨文件依赖通过 `import` 相对说明符关联（自动按模块目录计算 `./` 或 `../` 前缀）；
 - 能力类不发射到各脚本模块，按归属从补丁根两个模块导入：
-  - `runtime.js`（`dynamic_flame_script` 除 `flame.dart` 外的自定义框架类：`GameScript`、`Input`、`Hud`、`View`、`Stage`）：`import { GameScript, Hud } from './runtime.js';`；
+  - `runtime.js`（`dynamic_flame_script` 除 `flame.dart` 外的自定义框架类：`GameScene`、`Input`、`Hud`、`View`、`Stage`）：`import { GameScene, Hud } from './runtime.js';`；
   - `flame.js`（`dynamic_flame_script/flame.dart` 的 Flame 对象代理：`World`、`Component`、`PositionComponent`、`ShapeComponent`，未由宿主 `js/` 覆盖时的 `SvgComponent` 等）：`import { World, PositionComponent } from './flame.js';`；
-  - 两个模块各自只从归属自己的引用类计算父类/成员签名闭包（`runtime.js` 中 `GameScript` 是手写基线类排最前，其余父类先于子类、按名字排序；`flame.js` 只含 Flame 代理类），互不 import，避免循环依赖；`SvgComponent` 等由宿主 `js/*.js` 导出的类改为从 `packages/*.js` 导入；
-- 入口类用 `@PatchEntry([name])` 标注，必须**直接继承** `GameScript`；每个文件**有且仅有一个**入口类。
+  - 两个模块各自只从归属自己的引用类计算父类/成员签名闭包（`runtime.js` 中 `GameScene` 是手写基线类排最前，其余父类先于子类、按名字排序；`flame.js` 只含 Flame 代理类），互不 import，避免循环依赖；`SvgComponent` 等由宿主 `js/*.js` 导出的类改为从 `packages/*.js` 导入；
+- 入口类用 `@PatchEntry([name])` 标注，必须**直接继承** `GameScene`；每个文件**有且仅有一个**入口类。
 - script id = `@PatchEntry` 的 `name`；省略时取类名的 snake_case（`ShooterScene` → `shooter_scene`）。它对应 `manifest.json` 的 `scripts[].id` 与宿主 `ScriptPatchRuntime.scriptId`；`scripts[].file` = 入口模块路径。JS 类名始终等于 Dart 类名，不随 `name` 改变。
 - 翻译是**源码级静态翻译**，不执行业务代码。
 
@@ -31,7 +31,7 @@
 | `dart:math`（可带 `as` 前缀） | 不需要 import；成员映射见 §6 |
 | `package:dynamic_flame_annotations/dynamic_flame_annotations.dart` | 注解，编译期剥离，不产生 import |
 | `package:dynamic_flame_script/dynamic_flame_script.dart`（可带 `as p` 前缀） | 框架能力类从补丁根 `runtime.js` 导入：`import { Stage } from './runtime.js';`；带前缀时生成 `import * as p from './runtime.js';` 且只允许通过 `p.能力类` 引用 |
-| `package:dynamic_flame_script/flame.dart`（可带 `as p` 前缀） | Flame 对象代理 API：`World` / `Component` / `PositionComponent` / `ShapeComponent`（及未被宿主 `js/` 接入时的 `SvgComponent`）从 `flame.js` 导入并允许 `new`；带前缀时生成 `import * as p from './flame.js';`。`world` 由 JS 版 `GameScript` 手写基线类提供：JS runtime 调 `bindHost(gameHost)` 注入宿主对象集合，`gameHost.world` 是走 `__df.flame.getter("Flame.world")` 的 HostInjected getter，`GameScript.world` 返回 `this.__host.world`；脚本里的 `world.add(...)` 翻译为 `this.world.add(...)` |
+| `package:dynamic_flame_script/flame.dart`（可带 `as p` 前缀） | Flame 对象代理 API：`World` / `Component` / `PositionComponent` / `ShapeComponent`（及未被宿主 `js/` 接入时的 `SvgComponent`）从 `flame.js` 导入并允许 `new`；带前缀时生成 `import * as p from './flame.js';`。`world` 由 JS 版 `GameScene` 手写基线类提供：JS runtime 调 `bindHost(gameHost)` 注入宿主对象集合，`gameHost.world` 是走 `__df.flame.getter("Flame.world")` 的 HostInjected getter，`GameScene.world` 返回 `this.__host.world`；脚本里的 `world.add(...)` 翻译为 `this.world.add(...)` |
 | 脚本源目录内的相对文件（可带 `as p` 前缀） | 独立模块 + 相对 import：`import { A, B } from './rel.js';`（只导入本模块实际引用到的公开符号，按名字排序）；带前缀时 `import * as p from './rel.js';`（引用处写作 `p.A`、`new p.Foo()`、`p.fn()`） |
 | `export 'rel.dart';`（可带 `show` / `hide`） | 桶文件：`export { A, B } from './rel.js';`（递归展开被转发文件公开导出的符号，按 combinator 裁剪） |
 | 其他 `dart:*`、第三方包（如 `flutter`、`flame`、`dart:async`、`dart:convert` 等）、`package:` 下非上述两个本地包 | **报错**（`不支持的 import`） |
@@ -56,7 +56,7 @@
 | `@PatchIgnore()` | 类 | 不翻译该类（不产出 JS 类）；被脚本引用时构建期报错，不能继承它 |
 | `@HostInjected([name])` | **static 方法 / static getter / 顶层函数** | 方法体由宿主实现：JS 里只把方法体换成 `_app_host_.invoke(...)`，调用形态不变（见 §5） |
 | `@HostInjected([name])` | **类** | Flame 命令式对象代理类：同名 JS 类继承 `__df.FlameProxy`，构造/方法/属性读写映射到 `Flame.create/call/get/set`，类后 `__df.flame.register(type, Class)`；父类也必须先被同名代理类支持（生成 `extends 父类`）。类的 `implements` 仅用于 Dart 侧接口，不产出 JS。 |
-| `@HostInjected([name])` | **`GameScript.world` 手写封装** | JS 版 `GameScript` 不翻译 Dart 源码：JS runtime 调 `bindHost(gameHost)`，`gameHost.world` 走 `__df.flame.getter("Flame.world")` 通道，`GameScript.world` 返回 `this.__host.world`；其它 `@HostInjected` 顶层 getter 引用处翻译成 `__df.flame.getter(通道名)` |
+| `@HostInjected([name])` | **`GameScene.world` 手写封装** | JS 版 `GameScene` 不翻译 Dart 源码：JS runtime 调 `bindHost(gameHost)`，`gameHost.world` 走 `__df.flame.getter("Flame.world")` 通道，`GameScene.world` 返回 `this.__host.world`；其它 `@HostInjected` 顶层 getter 引用处翻译成 `__df.flame.getter(通道名)` |
 
 `@override` 照常忽略。`@HostInjected` 标在普通实例方法、setter、抽象方法、顶层变量上 → 报错。代理类不支持 public 命名构造（私有命名构造如 `._fromHandle` 忽略）、static 成员、抽象方法、泛型、`with`；字段在 JS 侧不产出（代理对象状态在宿主）。
 
@@ -64,7 +64,7 @@
 
 支持：
 
-- `class Foo`、`class Foo extends GameScript`（入口类）、`extends <本地类>`（同文件内的父类需在声明前可解析；跨文件父类需通过 `import` 引入，生成 `import { Base } from './base.js';` 并 `class Foo extends Base`，带前缀时写作 `extends p.Base`）；
+- `class Foo`、`class Foo extends GameScene`（入口类）、`extends <本地类>`（同文件内的父类需在声明前可解析；跨文件父类需通过 `import` 引入，生成 `import { Base } from './base.js';` 并 `class Foo extends Base`，带前缀时写作 `extends p.Base`）；
 - **实例字段**：`final`/`var`/带类型字段，可带初始化表达式；编译到构造函数内（先赋初值）；实例字段访问自动加 `this.`；
 - **静态字段**：`static const`/`static final`/`static` 字段，初始化表达式编译为模块级常量/赋值；
 - **实例方法 / 静态方法 / getter / setter**（`T get x { … }`、`set x(v) { … }`，可为 static）；支持位置形参、可选位置形参、具名形参（见 §4）；
@@ -135,7 +135,7 @@ class Enemy extends Base {
 
 ### 脚本 API 类（`dynamic_flame_script`）的映射
 
-`Stage` / `Input` / `Hud` / `View` / `GameScript` 本身就是被 `@HostInjected` 标注的普通 Dart 类。翻译器按包源码把它们**原样发射成同名 JS 类**，只把被标注成员的方法体换成 `_app_host_.invoke(通道名, 载荷)`：
+`Stage` / `Input` / `Hud` / `View` / `GameScene` 本身就是被 `@HostInjected` 标注的普通 Dart 类。翻译器按包源码把它们**原样发射成同名 JS 类**，只把被标注成员的方法体换成 `_app_host_.invoke(通道名, 载荷)`：
 
 ```dart
 // packages/dynamic_flame_script/lib/src/stage.dart（真实源码）
@@ -165,7 +165,7 @@ class Stage {
 - 宿主通道负载规则（声明侧与调用点一致）：纯位置实参 → 数组；纯具名 → 对象（**只含调用点实际写出的键**，缺省值由宿主函数默认值补齐）；混合 → 具名对象加 `"@args"` 键装位置实参：`Object.assign({ "@args": __positional }, __named)`。
 - `@HostInjected` 顶层函数没有 JS 载体，调用点直接改写：`nowMs()` → `_app_host_.invoke("util.now", [])`；不能把宿主函数当值引用（报错）。
 - 被 `@PatchIgnore` 标注的类若被引用 → 报错。
-- `Stage/Hud/View/Input` 不能被实例化（报错）；`GameScript` 只作为入口类父类。
+- `Stage/Hud/View/Input` 不能被实例化（报错）；`GameScene` 只作为入口类父类。
 
 ### Flame 命令式对象代理的翻译
 
@@ -186,7 +186,7 @@ p.alpha = 0.5;
 `flame.js`（节选，父类先于子类发射）：
 
 ```js
-export class GameScript {
+export class GameScene {
   constructor() {
     this.restored = false;
     Object.defineProperty(this, "__host", { value: null, writable: true, enumerable: false });
@@ -239,8 +239,8 @@ __df.flame.register("PositionComponent", PositionComponent);
 
 ```js
 import { PositionComponent, World } from './flame.js';
-import { GameScript } from './runtime.js';
-export class MainScene extends GameScript {
+import { GameScene } from './runtime.js';
+export class MainScene extends GameScene {
   onLoad() {
     let p = new PositionComponent({"x": 10, "y": 20, "width": 30, "height": 40});
     this.world.add(p);
@@ -257,7 +257,7 @@ export class MainScene extends GameScript {
 - `ShapeComponent` 的绘制图元与参数全部来自构造/属性赋值（引擎只认识 `circle / rect / triangle / diamond` 等通用图元），脚本把角色/子弹/敌人的外观配置放在自己的配置模块（如 `GameConfig` 静态字段，不进入实例快照）里即可随补丁热更；
 - 宿主注册的工厂类型（如宿主注册的 `SvgComponent`）需要在脚本侧通过 `SvgComponent` 代理类创建/引用，这样 `flame.js` 才会发射并注册同名类；脚本未引用的类型在宿主返回时无法 wrap（报错）；
 - 代理对象作为参数传给宿主时会经 `toJSON()` 序列化成 `{ "$ref": type, "h": handle }`，宿主 `FlameProxyRegistry` 还原成真实 Flame 实例；
-- JS 版 `GameScript` 是手写基线类：`runtime.js` 里固定生成非枚举 `__host`、`bindHost(host)`、`world` getter 与生命周期空实现，不翻译 Dart `GameScript` 源码。JS runtime（bootstrap `_activateScene`）在实例化后、`onLoad` 前调用 `inst.bindHost(gameHost)`，`gameHost.world` 是走 `__df.flame.getter("Flame.world")` 的 HostInjected getter；脚本写 `world.add(...)` 会翻译为 `this.world.add(...)`。宿主 `Flame.world` 通道闭包绑定当前 `DynamicFlameGame`，返回本游戏真实 `World` 句柄（`__df.flame.getter` 按通道缓存，热切换加载新 `flame.js`/`runtime.js` 时清缓存）。Dart 原生版由 `NativeSceneRuntime` / `NativeSceneRunner` 调用 `GameScript.bindWorld(worldFromHandle(...))` 直接把 `DynamicFlameGame` 的 world 传给脚本，不经过宿主通道。
+- JS 版 `GameScene` 是手写基线类：`runtime.js` 里固定生成非枚举 `__host`、`bindHost(host)`、`world` getter 与生命周期空实现，不翻译 Dart `GameScene` 源码。JS runtime（bootstrap `_activateScene`）在实例化后、`onLoad` 前调用 `inst.bindHost(gameHost)`，`gameHost.world` 是走 `__df.flame.getter("Flame.world")` 的 HostInjected getter；脚本写 `world.add(...)` 会翻译为 `this.world.add(...)`。宿主 `Flame.world` 通道闭包绑定当前 `DynamicFlameGame`，返回本游戏真实 `World` 句柄（`__df.flame.getter` 按通道缓存，热切换加载新 `flame.js`/`runtime.js` 时清缓存）。Dart 原生版由 `NativeSceneRuntime` / `NativeSceneRunner` 调用 `GameScene.bindWorld(worldFromHandle(...))` 直接把 `DynamicFlameGame` 的 world 传给脚本，不经过宿主通道。
 
 ### v1 可用宿主接口速查（`dynamic_flame_script`）
 
@@ -291,7 +291,7 @@ static double get View.width;
 static double get View.height;
 ```
 
-`GameScript` 生命周期与 Flame 的 `FlameGame` 对齐（命名与参数一致）：
+`GameScene` 生命周期与 Flame 的 `FlameGame` 对齐（命名与参数一致）：
 
 - `FutureOr<void> onLoad()`：加载/初始化；对应 `FlameGame.onLoad`（v1 的 JS 翻译子集不支持 async/await，脚本请同步覆盖；Dart 原生可返回 `Future`）。
 - `void onMount()`：`onLoad` 完成后调用；对应 `FlameGame.onMount`。
@@ -299,7 +299,7 @@ static double get View.height;
 - `void onRemove()`：热切换成功 / 场景移除前调用；对应 `FlameGame.onRemove`。
 - `void onDispose()`：场景最终释放时调用（紧跟在 `onRemove` 之后）；对应 `FlameGame.onDispose`。
 
-首次启动时 `restored == false`；热更切换成功时新实例先回填快照并设 `restored = true`，再依次调用 `onLoad()`、`onMount()`，然后旧实例依次调用 `onRemove()`、`onDispose()`；宿主销毁时当前实例依次调用 `onRemove()`、`onDispose()`。`restored` 是 `GameScript` 基类字段，由运行时维护，**不进入快照**。
+首次启动时 `restored == false`；热更切换成功时新实例先回填快照并设 `restored = true`，再依次调用 `onLoad()`、`onMount()`，然后旧实例依次调用 `onRemove()`、`onDispose()`；宿主销毁时当前实例依次调用 `onRemove()`、`onDispose()`。`restored` 是 `GameScene` 基类字段，由运行时维护，**不进入快照**。
 
 ### 集合与字符串方法
 
@@ -338,10 +338,10 @@ static double get View.height;
 
 ```dart
 @PatchEntry()
-class ShooterScene extends GameScript {
+class ShooterScene extends GameScene {
   @override
   void onLoad() {
-    if (restored) { // restored 是 GameScript 基类字段，由运行时在恢复快照后置为 true
+    if (restored) { // restored 是 GameScene 基类字段，由运行时在恢复快照后置为 true
       return;
     }
     playerX = View.width / 2;
@@ -367,7 +367,7 @@ class ShooterScene extends GameScript {
 ```js
 // dynamic_flame generated module — DO NOT EDIT.
 // module: runtime.js | source: package:dynamic_flame_script (runtime.js)
-export class GameScript {
+export class GameScene {
   constructor() {
     this.restored = false;
   }
@@ -440,9 +440,9 @@ export function clamp(v, lo, hi) {
 ```js
 // dynamic_flame generated module — DO NOT EDIT.
 // module: shooter_scene.js | source: shooter_scene.dart
-import { GameScript, Hud, Input, Stage, View } from './runtime.js';
+import { GameScene, Hud, Input, Stage, View } from './runtime.js';
 import { Bullet, Enemy, clamp } from './model/entities.js';
-export class ShooterScene extends GameScript {
+export class ShooterScene extends GameScene {
   constructor() {
     super();
     this.bullets = [];
@@ -474,7 +474,7 @@ Dart 里 `import 'model/barrel.dart' as m;` + `export 'entities.dart';` 的写�
 export { Bullet, Enemy, clamp } from './entities.js';
 // scenes/main_scene.js
 import * as m from '../model/barrel.js';
-export class MainScene extends GameScript {
+export class MainScene extends GameScene {
   ...
   update(dt) {
     this.v = m.clamp(this.v + 0.5, 0, 1);

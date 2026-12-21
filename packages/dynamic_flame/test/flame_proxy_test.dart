@@ -22,7 +22,7 @@ const _entry = ScriptEntry(
 
 /// 与生成器产物同构的能力模块（只含本次用到的代理类）。
 const String _flameApiJs = r'''
-export class GameScript {
+export class GameScene {
   constructor() {
     this.restored = false;
     Object.defineProperty(this, "__host", {
@@ -36,7 +36,7 @@ export class GameScript {
   }
   get world() {
     if (!this.__host) {
-      throw new Error("GameScript.world 尚未注入");
+      throw new Error("GameScene.world 尚未注入");
     }
     return this.__host.world;
   }
@@ -161,9 +161,9 @@ __df.flame.register("World", World);
 ''';
 
 const String _sceneJs = r'''
-import { PositionComponent, GameScript, SvgComponent, World } from './flame_api.js';
+import { PositionComponent, GameScene, SvgComponent, World } from './flame_api.js';
 
-export class Scene extends GameScript {
+export class Scene extends GameScene {
   constructor() {
     super();
     this.marker = null;
@@ -195,7 +195,7 @@ export class Scene extends GameScript {
 }
 ''';
 
-class _DartProxyScene extends GameScript {
+class _DartProxyScene extends GameScene {
   df.PositionComponent? marker;
   int frames = 0;
   int childrenAfterAdd = -1;
@@ -251,7 +251,7 @@ class _FakeSvgComponent extends PositionComponent {
 }
 
 
-class _ShapeScene extends GameScript {
+class _ShapeScene extends GameScene {
   df.ShapeComponent? actor;
   String createdShape = '';
   int createdColor = 0;
@@ -302,9 +302,9 @@ const _scopeEntry = ScriptEntry(
 );
 
 const String _scopeSceneJs = r'''
-import { PositionComponent, GameScript } from './flame_api.js';
+import { PositionComponent, GameScene } from './flame_api.js';
 
-export class ScopeScene extends GameScript {
+export class ScopeScene extends GameScene {
   constructor() {
     super();
     this.ready = false;
@@ -318,7 +318,7 @@ export class ScopeScene extends GameScript {
 }
 ''';
 
-class _ScopedDartScene extends GameScript {
+class _ScopedDartScene extends GameScene {
   @override
   void onLoad() {
     if (restored) return;
@@ -481,7 +481,7 @@ void main() {
     });
   });
 
-  test('GameScript.world 通过 Flame.world 宿主通道取当前游戏的 world（JS）', () {
+  test('GameScene.world 通过 Flame.world 宿主通道取当前游戏的 world（JS）', () {
     final rig = TestRig();
     addTearDown(rig.dispose);
 
@@ -505,7 +505,7 @@ void main() {
     expect(moved.size.y, 6);
   });
 
-  test('GameScript.world 直接使用宿主注入的 DynamicFlameGame world（Dart 原生）', () {
+  test('GameScene.world 直接使用宿主注入的 DynamicFlameGame world（Dart 原生）', () {
     final rig = TestRig();
     addTearDown(rig.dispose);
 

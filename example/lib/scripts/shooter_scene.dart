@@ -10,7 +10,7 @@ import 'model/entities.dart';
 /// v1 玩法：全部角色直接由脚本创建为通用 Flame 组件（ShapeComponent）并加入 world。
 /// 外观、伤害、血量、轨迹全部来自 `model/config.dart`，随补丁一起热更。
 @PatchEntry()
-class ShooterScene extends GameScript {
+class ShooterScene extends GameScene {
   final List<Bullet> bullets = [];
   final List<Enemy> enemies = [];
 

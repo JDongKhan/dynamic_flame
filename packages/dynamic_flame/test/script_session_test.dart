@@ -141,7 +141,7 @@ void main() {
     expect(restored.snapshotJson(), contains('"frames":3'));
   });
 
-  test('GameScript 生命周期对齐 FlameGame：onLoad → onMount → update → onRemove → onDispose', () {
+  test('GameScene 生命周期对齐 FlameGame：onLoad → onMount → update → onRemove → onDispose', () {
     String sceneJs(String tag) => '''
 export class Scene {
   constructor() { this.tag = "$tag"; }
@@ -300,7 +300,7 @@ export class Scene {
 
   group('ES module 加载器：跨文件 import / export', () {
     const apiJs = '''
-export class GameScript {
+export class GameScene {
   constructor() {}
   onLoad() {}
   update(dt) {}
@@ -323,10 +323,10 @@ export class Hud {
 
     test('nested modules, named imports, namespace import, shared dep evaluated once per buildId', () {
       const entryJs = '''
-import { GameScript, Stage, Hud } from '../flame_api.js';
+import { GameScene, Stage, Hud } from '../flame_api.js';
 import { Mover, speedOf, kGain } from '../model/entity.js';
 import * as counter from '../util/counter.js';
-export class Scene extends GameScript {
+export class Scene extends GameScene {
   constructor() {
     super();
     this.mover = null;

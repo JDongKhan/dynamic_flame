@@ -324,7 +324,7 @@ void main() {
     });
   });
 
-  testWidgets('NativeSceneRunner: 同一个 GameScript 类可以在 Dart 侧原生运行',
+  testWidgets('NativeSceneRunner: 同一个 GameScene 类可以在 Dart 侧原生运行',
       (tester) async {
     final runtime = ScriptPatchRuntime(
       scriptId: 'scene',
@@ -375,7 +375,7 @@ void main() {
 
 /// 测试用原生场景（普通 Dart 类：可直接 NativeSceneRunner 运行，也可被生成器
 /// 一比一翻译成 JS 热更加载）。
-class _NativeScene extends GameScript {
+class _NativeScene extends GameScene {
   int entityId = 0;
   int score = 0;
   int frames = 0;

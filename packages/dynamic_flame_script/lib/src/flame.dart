@@ -216,7 +216,7 @@ class SvgComponent extends PositionComponent {
   SvgComponent._fromHandle(int handle) : super._fromHandle(handle);
 }
 
-/// 按宿主句柄构造 `World` 命令式代理（宿主向 `GameScript` 注入游戏对象时使用）。
+/// 按宿主句柄构造 `World` 命令式代理（宿主向 `GameScene` 注入游戏对象时使用）。
 @PatchIgnore()
 World worldFromHandle(int handle) => World._(handle);
 

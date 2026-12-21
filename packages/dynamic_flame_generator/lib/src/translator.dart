@@ -51,8 +51,8 @@ class _ParamPlan {
 /// 三方组件（如 `SvgComponent`）由宿主 `js/*.js` 提供，位于 `packages/` 下。
 const String kFlameModule = 'flame.js';
 
-/// 补丁运行时框架能力模块（`runtime.js`）：`GameScript / Input / Hud / View / Stage`
-/// 等 `dynamic_flame_script` 自定义框架类；`GameScript` 是手写 JS 基线类。
+/// 补丁运行时框架能力模块（`runtime.js`）：`GameScene / Input / Hud / View / Stage`
+/// 等 `dynamic_flame_script` 自定义框架类；`GameScene` 是手写 JS 基线类。
 const String kRuntimeModule = 'runtime.js';
 
 /// 保留模块名（脚本源文件镜像路径不能与之重名）。
@@ -66,14 +66,14 @@ String coreModuleOfClass(ClassElement el) {
       : kRuntimeModule;
 }
 
-/// JS 版 `GameScript` 基类：手写封装，不经由 Dart 源码翻译。
+/// JS 版 `GameScene` 基类：手写封装，不经由 Dart 源码翻译。
 ///
 /// 只提供运行时维护字段 `restored`、生命周期空实现、不进入快照的 `__host`
 /// 注入点（由 JS runtime 调 `bindHost(host)` 传入宿主对象集合），以及 world
 /// getter（读取注入 host 上的 HostInjected `world`，由 bootstrap 的 `gameHost`
 /// 通过 `__df.flame.getter("Flame.world")` 返回当前游戏真实 world）。
 /// 生命周期与 `FlameGame` 保持一致。
-const String kGameScriptJs = '''export class GameScript {
+const String kGameSceneJs = '''export class GameScene {
   constructor() {
     this.restored = false;
     // 宿主对象集合（JS runtime 在启动脚本前通过 bindHost 注入），不进入快照。
@@ -88,7 +88,7 @@ const String kGameScriptJs = '''export class GameScript {
   }
   get world() {
     if (!this.__host) {
-      throw new Error("GameScript.world 尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
+      throw new Error("GameScene.world 尚未注入：请通过 DynamicFlameGame / JS runtime 启动脚本");
     }
     return this.__host.world;
   }
@@ -142,7 +142,7 @@ class _PrefixTarget {
 /// - Dart `import 'x.dart' as p;` → `import * as p from './rel.js';`（命名空间，
 ///   `p.Foo` / `p.fn()` 原样保留，同名类用前缀天然区分）；
 /// - 引用的能力类按归属分别由补丁根目录 `flame.js`（Flame 对象代理）与
-///   `runtime.js`（GameScript / Input / Hud / View / Stage）导出；
+///   `runtime.js`（GameScene / Input / Hud / View / Stage）导出；
 /// - Dart `export 'x.dart' [show/hide ...];` → `export { A, B } from './x.js';`（桶文件）。
 ///
 /// 模块文本是 ES module 语法；`flutter_js` 没有原生 module，由运行时模块加载器
@@ -242,7 +242,7 @@ class ModuleTranslator {
   }
 
   /// 生成补丁根目录的核心模块（`flame.js` 或 `runtime.js`）：把引用闭包里归属
-  /// [module] 的能力类按同一套规则翻译成同名 JS 类（`GameScript` 排最前，其余按
+  /// [module] 的能力类按同一套规则翻译成同名 JS 类（`GameScene` 排最前，其余按
   /// 类名排序），全部 `export`。没有归属该模块的类时返回 null。
   static String? renderCoreModule({
     required ScriptProject project,
@@ -261,9 +261,9 @@ class ModuleTranslator {
       all[name] = el;
       // 宿主 js/ 提供的三方类不发射进 flame.js / runtime.js，但仍沿着它的父类/成员签名
       // 递归（宿主 JS 会 `import { PositionComponent } from '../flame.js'`）。
-      // JS 版 GameScript 是手写基线类，不遍历 Dart 源码的成员签名
-      //（否则会把 GameScript 的宿主注入辅助类型带进 runtime.js）。
-      if (name == 'GameScript') return;
+      // JS 版 GameScene 是手写基线类，不遍历 Dart 源码的成员签名
+      //（否则会把 GameScene 的宿主注入辅助类型带进 runtime.js）。
+      if (name == 'GameScene') return;
       final superEl = el.supertype?.element;
       if (superEl is ClassElement && isScriptApiElement(superEl)) {
         addClass(superEl);
@@ -295,7 +295,7 @@ class ModuleTranslator {
     }
     if (all.isEmpty) return null;
 
-    // 父类先于子类；GameScript 仍排最前，其余按类名稳定排序。
+    // 父类先于子类；GameScene 仍排最前，其余按类名稳定排序。
     final alpha = all.values.toList()
       ..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
     final ordered = <ClassElement>[];
@@ -313,10 +313,10 @@ class ModuleTranslator {
     }
 
     for (final el in alpha) {
-      if (el.name == 'GameScript') visit(el);
+      if (el.name == 'GameScene') visit(el);
     }
     for (final el in alpha) {
-      if (el.name != 'GameScript') visit(el);
+      if (el.name != 'GameScene') visit(el);
     }
 
     final owned = <ClassElement>[];
@@ -344,10 +344,10 @@ class ModuleTranslator {
     }
     final emitter = ModuleTranslator._api(project);
     for (final el in owned) {
-      if (module == kRuntimeModule && el.name == 'GameScript') {
-        // JS 版 GameScript 是手写基类（HostInjected world + 生命周期 + restored），
-        // 不翻译 Dart GameScript 的字段/方法实现。
-        sb.writeln(kGameScriptJs);
+      if (module == kRuntimeModule && el.name == 'GameScene') {
+        // JS 版 GameScene 是手写基类（HostInjected world + 生命周期 + restored），
+        // 不翻译 Dart GameScene 的字段/方法实现。
+        sb.writeln(kGameSceneJs);
         sb.writeln();
         continue;
       }
@@ -1624,8 +1624,8 @@ class ModuleTranslator {
           final rt = el.returnType.element;
           if (rt is ClassElement && isScriptApiElement(rt)) _requireApiNamed(rt);
           if (channel == 'Flame.world') {
-            // GameScript.world：JS 手写基类里是走宿主通道的 getter。
-            return el.isStatic ? 'GameScript.world' : 'this.world';
+            // GameScene.world：JS 手写基类里是走宿主通道的 getter。
+            return el.isStatic ? 'GameScene.world' : 'this.world';
           }
           return '__df.flame.getter(${jsonEncode(channel)})';
         }
@@ -1633,14 +1633,14 @@ class ModuleTranslator {
       final enc = el.enclosingElement;
       if (enc is ClassElement &&
           (_isLocalClass(enc) ||
-              (isScriptApiElement(enc) && enc.name == 'GameScript'))) {
+              (isScriptApiElement(enc) && enc.name == 'GameScene'))) {
         if (_isIgnoredClass(enc)) {
           _fail(e, '类 ${enc.name} 被 @PatchIgnore 标记，不能参与翻译');
         }
         if (_isLocalClass(enc)) {
           _dep(enc, enc.name ?? '');
-        } else if (enc.name == 'GameScript') {
-          // GameScript 由 runtime.js 发射，脚本中的隐式 this.restored 等访问
+        } else if (enc.name == 'GameScene') {
+          // GameScene 由 runtime.js 发射，脚本中的隐式 this.restored 等访问
           // 同样要显式写成 this.xxx，避免生成未声明标识符。
           _requireApiNamed(enc);
         }
@@ -1721,9 +1721,9 @@ class ModuleTranslator {
     return '${_expr(e.prefix, ind)}.${prop.name}';
   }
 
-  /// 目标是否是 `GameScript.world`（源码里的 `world` 或显式 `this.world`）；
+  /// 目标是否是 `GameScene.world`（源码里的 `world` 或显式 `this.world`）；
   /// 命中时登记 `World` 代理类（flame.js）并翻译为 `this.world`
-  /// （JS 的 `GameScript` 基类手写实现该 getter，走宿主 `Flame.world` 通道）。
+  /// （JS 的 `GameScene` 基类手写实现该 getter，走宿主 `Flame.world` 通道）。
   bool _isWorldReceiver(Expression target) {
     Element? el;
     if (target is SimpleIdentifier) {

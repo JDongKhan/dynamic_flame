@@ -118,7 +118,7 @@ class PatchBuildResult {
 /// ```
 /// outDir/
 ///   manifest.json      # scripts[] 入口表 + modules[] 全量模块表（path/sha256/size）
-///   runtime.js         # 自定义框架类（GameScript / Input / Hud / View / Stage）
+///   runtime.js         # 自定义框架类（GameScene / Input / Hud / View / Stage）
 ///   flame.js           # Flame 对象代理类（World / Component / PositionComponent / ShapeComponent）
 ///   shooter_scene.js   # import { Bullet } from './model/entities.js';
 ///   model/entities.js  # export class Bullet / Enemy
@@ -194,7 +194,7 @@ class PatchBuilder {
     final entries = await project.findEntries();
     if (entries.isEmpty) {
       throw TranslationException(
-        '未找到 @PatchEntry 入口类（脚本需继承 GameScript 并标注 @PatchEntry）',
+        '未找到 @PatchEntry 入口类（脚本需继承 GameScene 并标注 @PatchEntry）',
         file: project.srcDir,
       );
     }
@@ -273,7 +273,7 @@ class PatchBuilder {
     }
 
     // 3) 被引用的能力类按归属拆成两个补丁根模块：
-    //    - runtime.js：自定义框架类（GameScript / Input / Hud / View / Stage）；
+    //    - runtime.js：自定义框架类（GameScene / Input / Hud / View / Stage）；
     //    - flame.js  ：Flame 对象代理（World / Component / PositionComponent / ShapeComponent）；
     //    宿主 js/ 提供的三方类不在此发射（只沿父类链补齐它们依赖的内建能力类）。
     if (apiClasses.isNotEmpty) {

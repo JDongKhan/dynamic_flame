@@ -3,7 +3,7 @@
 #   example/lib/  →  example/patch/
 #     manifest.json          # 协议 1.1：scripts[] 入口表 + modules[] 模块表
 #     flame.js               # Flame 对象代理（World / Component / PositionComponent / ShapeComponent）
-#     runtime.js             # 自定义框架类（GameScript / Input / Hud / View / Stage）
+#     runtime.js             # 自定义框架类（GameScene / Input / Hud / View / Stage）
 #     scripts/shooter_scene.js
 #     scripts/model/*.js
 #     packages/flame_svg.js  # 宿主 example/js/*.js 原样拷贝（三方库 JS）

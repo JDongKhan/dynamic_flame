@@ -204,10 +204,10 @@ Map<String, String> buildPatchFiles({
 }
 
 /// 测试用 JS 场景模块 v1（ES module 文本，与生成器产物同构：能力类各自
-/// `export class`，入口类 `export class Scene extends GameScript`，宿主注入
+/// `export class`，入口类 `export class Scene extends GameScene`，宿主注入
 /// 成员方法体是唯一的 `_app_host_.invoke(...)` 出口）。
 const String sceneV1Js = r"""
-export class GameScript {
+export class GameScene {
   constructor() {}
   onLoad() {}
   update(dt) {}
@@ -243,7 +243,7 @@ export class Stage {
     return _app_host_.invoke("Stage.moveTo", Array.prototype.slice.call(arguments));
   }
 }
-export class Scene extends GameScript {
+export class Scene extends GameScene {
   constructor() {
     super();
     this.entityId = null;
@@ -278,7 +278,7 @@ export class Scene extends GameScript {
 """;
 
 const String sceneV2Js = r"""
-export class GameScript {
+export class GameScene {
   constructor() {}
   onLoad() {}
   update(dt) {}
@@ -305,7 +305,7 @@ export class Stage {
     return _app_host_.invoke("Stage.moveTo", Array.prototype.slice.call(arguments));
   }
 }
-export class Scene extends GameScript {
+export class Scene extends GameScene {
   constructor() {
     super();
     this.entityId = null;
