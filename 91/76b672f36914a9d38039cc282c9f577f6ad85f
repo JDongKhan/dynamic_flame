@@ -1,0 +1,66 @@
+README.md
+  h_7886559d21515a 6-7,9,19,74,106,108,152,210,221,225,280
+docs/architecture.md
+  h_7886559d21515a 7,41,50-51,64,69,84,87,225,227,287,303,305,310,325-326
+docs/dart2js-rules.md
+  h_7886559d21515a 11,20,22-23,34,59,67,138,168,189,242-243,260,294,302,341,344,370,443,445,477
+example/lib/scripts/shooter_scene.dart
+  h_7886559d21515a 13
+example/patch/runtime.js
+  h_7886559d21515a 3,18
+example/patch/scripts/shooter_scene.js
+  h_7886559d21515a 5,8
+example/test/example_flow_test.dart
+  h_7886559d21515a 262-263
+example/test/flame_svg_proxy_test.dart
+  h_7886559d21515a 16
+example/tool/build_patches.sh
+  h_7886559d21515a 6
+packages/dynamic_flame/lib/src/game/dynamic_flame_runtime.dart
+  h_7886559d21515a 47
+packages/dynamic_flame/lib/src/runtime/native_scene_runtime.dart
+  h_7886559d21515a 6,9,14,32
+packages/dynamic_flame/lib/src/script/native_scene_runner.dart
+  h_7886559d21515a 6,19,24
+packages/dynamic_flame/lib/src/script/script_bootstrap_js.dart
+  h_7886559d21515a 7,167
+packages/dynamic_flame/test/dynamic_flame_game_test.dart
+  h_7886559d21515a 327,378
+packages/dynamic_flame/test/fixtures.dart
+  h_7886559d21515a 207,210,246,281,308
+packages/dynamic_flame/test/flame_proxy_test.dart
+  h_7886559d21515a 25,39,164,166,198,254,305,307,321,484,508
+packages/dynamic_flame/test/patch_test.dart
+  h_7886559d21515a 116-117
+packages/dynamic_flame/test/script_session_test.dart
+  h_7886559d21515a 144,303,326,329
+packages/dynamic_flame_annotations/lib/src/annotations.dart
+  h_7886559d21515a 14,46-47
+packages/dynamic_flame_generator/lib/src/host_binding.dart
+  h_7886559d21515a 12
+packages/dynamic_flame_generator/lib/src/patch_builder.dart
+  h_7886559d21515a 121,197,276
+packages/dynamic_flame_generator/lib/src/script_project.dart
+  h_7886559d21515a 114,118
+packages/dynamic_flame_generator/lib/src/translator.dart
+  h_7886559d21515a 54-55,69,76,91,145,245,264-266,298,316,319,347-350,1627-1628,1636,1642-1643,1724,1726
+packages/dynamic_flame_generator/test/translator_test.dart
+  h_7886559d21515a 54,93,95-96,130,140,153,186,196,203,239,280,283,322,342,410,460,468,482,497,525,541,593,605,630,650,660,675,693,710,727,738,748,759,770,784,831,847,858,877,905,919,921,925-926,934,964,1000,1012,1037,1066,1069,1072
+packages/dynamic_flame_script/lib/dynamic_flame_script.dart
+  h_7886559d21515a 13
+packages/dynamic_flame_script/lib/src/flame.dart
+  h_7886559d21515a 219
+packages/dynamic_flame_script/lib/src/game_scene.dart
+  h_7886559d21515a 22,36,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "9176b672f36914a9d38039cc282c9f577f6ad85f",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
